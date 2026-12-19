@@ -188,11 +188,11 @@ test("mergeModels 输出里 main-auto 只允许出现在 apiId", () => {
   assert.equal(merged["deepseek-v4-1-flash-261017"].apiId, "main-auto", "apiId 才允许是槽位名")
 })
 
-test("staticModels() / providerModels() 仍只有 8 个真实显示模型且 main-auto 不可见", () => {
+test("staticModels() / providerModels() 只列免费账号可用的模型且 main-auto 不可见", () => {
   const statics = staticModels()
   const providers = providerModels()
-  assert.equal(Object.keys(statics).length, 8, "对外静态目录仍是 8 条")
-  assert.equal(Object.keys(providers).length, 8, "provider 模型目录仍是 8 条")
+  assert.equal(Object.keys(statics).length, 5, "对外静态目录只有 5 条（付费模型已隐藏）")
+  assert.equal(Object.keys(providers).length, 5, "provider 模型目录只有 5 条（付费模型已隐藏）")
   assert.deepEqual(Object.keys(statics).sort(), defaultKeys)
 
   for (const [key, model] of [...Object.entries(statics), ...Object.entries(providers)]) {

@@ -139,6 +139,15 @@ const TABLE = [
  * 新配置会改成按槽位名存，但用户已有的路由不能作废 —— 所以在 loader 里
  * 把纯数字 ID 映射回 TABLE 顺序对应的槽位，旧路由继续可用。
  */
+/**
+ * 付费套餐模型：免费个人账号实测回 4130001「无效模型id」。
+ * 这些槽位保留在 TABLE 里（数字别名与老路由依赖下标），但不列入对外模型目录。
+ * 有套餐的用户可以在 magpie 里自行添加对应槽位。
+ */
+export const PAID_SLOTS = Object.freeze(new Set([
+  "claude-sonnet-4-6", "claude-opus-4-6", "gpt-5.4",
+]))
+
 export const MODEL_ALIASES = Object.freeze(
   Object.fromEntries(TABLE.map(([id], index) => [String(index), id])),
 )
@@ -304,6 +313,7 @@ export function staticModels() {
   /** @type {Record<string, any>} */
   const out = {}
   for (const [slot, name, context, cap] of TABLE) {
+    if (PAID_SLOTS.has(slot)) continue
     out[name] = {
       id: name,
       apiId: slot,
@@ -340,6 +350,7 @@ export function providerModels() {
   /** @type {Record<string, any>} */
   const out = {}
   for (const [slot, name, context, cap] of TABLE) {
+    if (PAID_SLOTS.has(slot)) continue
     out[name] = {
       id: name,
       name,
