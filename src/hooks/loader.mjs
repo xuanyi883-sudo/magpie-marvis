@@ -9,8 +9,10 @@
 // ⚠ 实测：把 UAL 签名头（md5 body+ts+accessKey+nonce）加到模型网关上是**错的** ——
 //   会从 403 风控变成 401 登录态过期。那套只用于 /v3/*。
 
+import { randomUUID } from "node:crypto"
+import { existsSync, readFileSync } from "node:fs"
 import { BASE_V1, DEFAULT_MODEL, DISPLAY_BY_SLOT, PROVIDER, canonicalModelId, isUnavailableModel, FIRST_LINE_OPTION_KEY } from "../context.mjs"
-import { llmHeaders } from "../marvis/protocol.mjs"
+import { llmHeaders, llmHeadersSigned } from "../marvis/protocol.mjs"
 import { normalizeTools } from "../marvis/tool-schema.mjs"
 import { InvalidImageError, normalizeMessages } from "../marvis/images.mjs"
 
@@ -101,6 +103,21 @@ const FALLBACK_FIRST_LINE = "You are Marvis, Tencent's AI assistant."
  * @param {unknown} options 插件选项（设置页那个 JSON）
  * @returns {{ mode: "off" | "blocked" | "always", text: string }}
  */
+/**
+ * 真设备指纹（可选）：从本机配置文件读 36 位 qimei36。
+ * 没有时用按账号派生的合成值（结构合法，但不是真机指纹）。
+ * 配置文件不放进仓库，也不记录账号标识。
+ */
+function qimei36Option() {
+  try {
+    const file = process.env.HOME + '/.config/magpie-trae/marvis-qimei.json'
+    if (!existsSync(file)) return ""
+    const raw = JSON.parse(readFileSync(file, "utf8"))
+    const v = String(raw?.qimei36 ?? "").trim().toLowerCase()
+    return /^[0-9a-f]{36}$/.test(v) ? v : ""
+  } catch { return "" }
+}
+
 function firstLineOption(input, options) {
   let opts = options
   if (typeof opts === "string") {
@@ -379,7 +396,21 @@ export function loaderHook(input, options = {}) {
         const callUpstream = async (payload) => {
           let headers
           try {
-            headers = llmHeaders(creds, { scene: "preload_summary", agentTag: "auto_discovery" })
+            // 用**最终发出的 body** 取 model，七字段只生成一次，签名与请求头同源。
+            let model = ""
+            try {
+              const parsed = JSON.parse(typeof payload === "string" ? payload : String(payload ?? ""))
+              model = String(parsed?.model ?? "")
+            } catch { /* 非 JSON 交给签名函数报错，不退回随机 uskey */ }
+            headers = llmHeadersSigned(creds, {
+              scene: "preload_summary",
+              agentTag: "auto_discovery",
+              conversationId: randomUUID(),
+              responseId: randomUUID(),
+              model,
+              nonce: randomUUID(),
+              qimei36: qimei36Option() || undefined,
+            })
           } catch (err) {
             throw new HeaderUnavailable(err?.message ?? String(err))
           }

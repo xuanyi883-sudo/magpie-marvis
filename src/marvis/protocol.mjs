@@ -11,6 +11,7 @@
 //   换成浏览器 UA 或 magpie 自己的 UA 都会被风控拦（4100404）。
 
 import { createHash, randomUUID } from "node:crypto"
+import { mintUskey, deriveQimei36, deriveDev18 } from "./uskey.mjs"
 import { ACCESS_KEY, BUSINESS_ID, CLIENT, BROWSER_UA, BASE } from "../context.mjs"
 import { uskeyOf, qimei36 } from "./fingerprint.mjs"
 
@@ -119,3 +120,62 @@ export function businessHeaders(acct, { query, method = "GET" }) {
 
 /** 模型网关地址 */
 export const CHAT_URL = `${BASE}/v1/chat/completions`
+
+
+/**
+ * 签名版请求头（2026-11-18 上游 uskey 门禁后必需）。
+ *
+ * 与 llmHeaders() 的区别：uskey 按本次请求的 bus_info 现签，七字段与
+ * 最终请求头/请求体一字不差。nonce / conversationId / responseId 只生成
+ * 一次，由调用方透传，保证签名与请求头一致。
+ *
+ * @param {object} acct 账号 { openid, accessToken, guid, loginType }
+ * @param {{ scene, agentTag, conversationId, responseId, model, nonce,
+ *           qimei36?, clientVersion? }} ctx 签名上下文
+ */
+export function llmHeadersSigned(acct, ctx = {}) {
+  const openid = String(acct.openid ?? "")
+  const agentTag = String(ctx.agentTag ?? "auto_discovery")
+  const conversationId = String(ctx.conversationId ?? "")
+  const responseId = String(ctx.responseId ?? "")
+  const scene = String(ctx.scene ?? "preload_summary")
+  const model = String(ctx.model ?? "")
+  const nonce = String(ctx.nonce ?? randomUUID())
+  if (!model) throw new Error("签名需要请求体里的 model")
+
+  const accountKey = String(acct.openid ?? acct.guid ?? "")
+  const qimei = String(ctx.qimei36 ?? deriveQimei36(accountKey))
+  const dev18 = deriveDev18(accountKey, qimei)
+
+  const busInfo = [
+    "marvisAgentTag=" + agentTag,
+    "marvisConversationID=" + conversationId,
+    "marvisResponseID=" + responseId,
+    "marvisScene=" + scene,
+    "model=" + model,
+    "nonce=" + nonce,
+    "originOpenID=" + openid,
+  ].join("&")
+  const uskey = mintUskey({ qimei36: qimei, busInfo, dev18 })
+
+  const base = llmHeaders(acct, { scene, agentTag, conversationId, responseId })
+  // 覆盖成与签名完全一致的一组值（llmHeaders 内部自己生成的字段不能留）
+  return {
+    ...base,
+    "Marvis-AgentTag": agentTag,
+    "Marvis-Conversation-ID": conversationId,
+    "Marvis-Response-ID": responseId,
+    "Marvis-Scene": scene,
+    "Ual-Access-MarvisExt": JSON.stringify({
+      qimei36: qimei,
+      osVersion: "Windows-10-10.0.26200",
+      guid: acct.guid ?? "",
+      uskey,
+      nonce,
+      reqScene: 1,
+      taskType: "user",
+      clientVersion: acct.clientVersion ?? "1.60.3300.765",
+      isIoa: false,
+    }),
+  }
+}
