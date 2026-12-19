@@ -1,6 +1,6 @@
 {
   "package": "magpie-marvis",
-  "name": "腾讯 Marvis TENCENT",
+  "name": "腾讯 Marvis",
   "providers": [
     "marvis"
   ],
