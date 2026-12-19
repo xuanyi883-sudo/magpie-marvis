@@ -1,7 +1,7 @@
 // uskey 本地签名 —— 与 MiraiHub PR #55 参考实现逐字节对照
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mintUskey } from '../scripts/uskey-local.mjs'
+import { mintUskey } from '../src/marvis/uskey.mjs'
 
 const FIX_Q = '0123456789abcdef012345673000deadbeef' // 合成夹具，不是真实设备
 const BUS = [
