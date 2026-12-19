@@ -2,6 +2,9 @@
 
 > **维护状态：已暂停维护。** 本仓库保持公开，安装与使用不受影响；不再跟进上游变化，不再更新版本。
 > 遇到问题可以先搜索已有 issue，但不保证有回复。
+> **本仓库（xuanyi883-sudo/magpie-marvis-fixed）**：基于上游 MYCF711/magpie-marvis 修复 4100404。
+> 上游已暂停维护；本仓库继续跟进 uskey 门禁。安装前请先准备一枚**真机 qimei36**，见下方「设备指纹」。
+
 
 > 非官方插件。Marvis 是腾讯的产品，本插件只是把它自己的模型网关接到 magpie 上，
 > 与腾讯无关。边界见下方「已知边界」。
@@ -69,7 +72,7 @@ Marvis 免费账号 **一个号每天 1000 万计费 token**（`total_tokens`）
 ## 装
 
 ```bash
-magpie plugin add MYCF711/magpie-marvis
+magpie plugin add xuanyi883-sudo/magpie-marvis-fixed
 ```
 
 装完在 magpie 设置里 **供应商 → 添加 → 腾讯 Marvis**，选登录方式：
@@ -81,6 +84,24 @@ magpie plugin add MYCF711/magpie-marvis
   `…marvis_oauth?login_type=…&code=…&state=…` 整条粘贴回 magpie 的输入框即可
 
 ## 设备指纹（不需要任何二进制）
+
+> **本仓库必读**：上游在 2026-11-18 加了 uskey 门禁，随机串一律 4100404。
+> 插件已改为按请求现签 uskey，但**必须提供一枚真 qimei36** 才能通过。
+> 用 `Marvis-proxy-public` 的 `tools/qimei36_gen.py` 申请：
+>
+> ```sh
+> python3 tools/qimei36_gen.py   # 打印一枚 36 位十六进制 qimei36
+> ```
+>
+> 把结果写到 `~/.config/magpie-trae/marvis-qimei.json`：
+>
+> ```json
+> { "qimei36": "你的指纹" }
+> ```
+>
+> 不配或格式不对时会退回按账号派生的合成值，**仍会被上游拒（4100404）**。
+> 这个文件只放本机，不要提交到任何仓库。
+
 
 请求头 `Ual-Access-MarvisExt` 里要带一个 **uskey**（设备指纹）和一个 `qimei36`。
 这两个值由插件在本地生成，**不需要安装 Marvis 客户端，也不需要任何 DLL**。
