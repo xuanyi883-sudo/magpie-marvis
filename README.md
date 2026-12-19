@@ -23,7 +23,7 @@
 ## 装
 
 ```bash
-magpie plugin add github:xuanyi883-sudo/magpie-marvis-fixed
+magpie plugin add github:xuanyi883-sudo/magpie-marvis
 ```
 
 装完在 magpie 里打开 **供应商 → 添加 → 腾讯 Marvis**，选登录方式：
