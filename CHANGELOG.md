@@ -3,6 +3,15 @@
 > 每个版本一节，**一条一行**，说用户能感知的变化。
 > 格式与规矩见 [UPDATING.md](./UPDATING.md)。
 
+## 0.2.69 — 2026-12-24
+
+**改（Windows 也开箱即用：官方 Windows 版 Beacon SDK 随仓库分发）**
+
+- 逆向 Windows 版安装器，找到组件下载接口（`/v3/marvis_client_update`，`scene: 2`），从官方服务器拿到 Windows 版 Beacon SDK 四件套（`beacon_napi.node`、`qimei.dll`、`beacon_sdk.dll`、`beacon_wrapper.dll`）
+- 四件套随仓库分发到 `native/win32/`，Windows 用户装上插件就自动算本机真指纹，不再需要手凑文件或写配置
+- `keys.json` 加 `win32` 节点（Windows appKey `0WIN06Y06DKV1IUQ`、版本 `1.60.3800.108`）；`protocol.mjs` 和 `fingerprint.mjs` 按平台读取对应节点
+
+## 0.2.68 — 2026-12-24
 ## 0.2.68 — 2026-12-24
 
 **改（仓库自带 macOS 版 Beacon SDK，装上就能算指纹）**

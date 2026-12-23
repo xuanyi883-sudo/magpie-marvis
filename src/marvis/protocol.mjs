@@ -55,7 +55,10 @@ function installedKeys() {
   try {
     const file = join(HERE, "..", "..", "native", "keys.json")
     const parsed = JSON.parse(readFileSync(file, "utf8"))
-    return parsed && typeof parsed === "object" ? parsed : {}
+    if (!parsed || typeof parsed !== "object") return {}
+    // Windows 用户用 native/win32/keys.json 里的值；macOS 用顶层
+    const platformKeys = process.platform === "win32" ? (parsed.win32 ?? {}) : parsed
+    return platformKeys
   } catch {
     return {}
   }

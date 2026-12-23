@@ -28,6 +28,8 @@ export const NATIVE_DIR = join(HERE, "..", "..", "native")
 
 /** Windows 四个文件一起才工作（beacon_napi.node 靠同目录兄弟 DLL 动态加载） */
 const REQUIRED_WIN = ["beacon_napi.node", "qimei.dll", "beacon_sdk.dll", "beacon_wrapper.dll"]
+/** Windows 版 SDK 也随仓库分发，放在 native/win32/ 下 */
+const WIN32_DIR = join(NATIVE_DIR, "win32")
 /** macOS 只带 beacon_napi.node + Frameworks/BeaconAPI_Base.framework，符号链接由安装脚本创建 */
 const REQUIRED_MAC = ["beacon_napi.node", "Frameworks/BeaconAPI_Base.framework/Versions/A/BeaconAPI_Base"]
 
@@ -40,6 +42,19 @@ const APP_VERSION_WIN = "1.60.3300.408"
 
 /** uskey 的字节长度 */
 export const USKEY_BYTES = 376
+
+/** Windows 的 appVersion —— 从 native/keys.json 的 win32 节点读；没有就用内置默认 */
+function winAppVersion() {
+  try {
+    const file = join(NATIVE_DIR, "keys.json")
+    const parsed = JSON.parse(readFileSync(file, "utf8"))
+    const v = parsed?.win32?.clientVersion
+    if (typeof v === "string" && v.trim()) return v.trim()
+  } catch {
+    /* 没有就退回默认 */
+  }
+  return APP_VERSION_WIN
+}
 
 /** macOS 的 appVersion —— 从 native/keys.json 读；没有就用协议层的默认版本 */
 function macAppVersion() {
@@ -68,10 +83,11 @@ function tryBeacon() {
   beaconTried = true
   try {
     const isMac = process.platform === "darwin"
+    const dir = isMac ? NATIVE_DIR : WIN32_DIR
     const required = isMac ? REQUIRED_MAC : REQUIRED_WIN
-    if (!required.every((f) => existsSync(join(NATIVE_DIR, f)))) return null
-    const mod = require(join(NATIVE_DIR, "beacon_napi.node"))
-    const appVersion = isMac ? macAppVersion() : APP_VERSION_WIN
+    if (!required.every((f) => existsSync(join(dir, f)))) return null
+    const mod = require(join(dir, "beacon_napi.node"))
+    const appVersion = isMac ? macAppVersion() : winAppVersion()
     if (mod.init({ appKey: protocolConfig().appKey, appVersion }) !== 0) return null
     beacon = mod
     return mod

@@ -4,5 +4,10 @@
   "platformVersion": "1.60.3111",
   "marvisVersion": "1.60.3111",
   "agentComponentVersion": "1.0.0.10530",
-  "gatewayComponentVersion": "1.0.0.10271"
+  "gatewayComponentVersion": "1.0.0.10271",
+  "win32": {
+    "appKey": "0WIN06Y06DKV1IUQ",
+    "clientVersion": "1.60.3800.108",
+    "platformVersion": "1.60.3800.108"
+  }
 }
