@@ -160,6 +160,36 @@ export function qimei36() {
   }
 }
 
+/** qimei36 的格式：36 位十六进制 */
+const QIMEI36_RE = /^[0-9a-f]{36}$/
+
+/**
+ * 等 qimei36 就绪。
+ *
+ * Windows 版 Beacon SDK 的 qimei 是异步算的：init 后第一次 getQimei() 返回 null，
+ * 同时注册异步回调；约 1 秒后再取才有真值。所以这里轮询等它，最多等 timeoutMs。
+ * macOS 上同步就有值，会立刻返回。
+ *
+ * @param {number} [timeoutMs]
+ * @returns {Promise<string>} 36 位十六进制真值或空串
+ */
+export async function qimei36Ready(timeoutMs = 5000) {
+  let v = qimei36()
+  if (QIMEI36_RE.test(v)) return v
+  if (!usingNativeFingerprint()) return v
+  const deadline = Date.now() + timeoutMs
+  while (Date.now() < deadline) {
+    await new Promise((r) => setTimeout(r, 100))
+    v = qimei36()
+    if (QIMEI36_RE.test(v)) {
+      beaconFailReason = ""
+      return v
+    }
+  }
+  beaconFailReason = `等待 ${Math.round(timeoutMs / 1000)} 秒仍没有算出 qimei36`
+  return v
+}
+
 /** 当前是否在用 SDK 签指纹（诊断用） */
 export function usingNativeFingerprint() {
   return tryBeacon() !== null
