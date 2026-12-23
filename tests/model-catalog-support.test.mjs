@@ -263,6 +263,9 @@ test("canonicalModelId / displayModelId 的数字与槽位映射不回归", () =
   assert.equal(displayModelId("hunyuan-turbos-vision"), "HY-Vision-2.0-instruct")
   assert.equal(displayModelId("deepseek-v4-pro-official"), "deepseek-v4.1-flash-external-antidowngrade")
   assert.equal(displayModelId("deepseek-v4.1-flash-official"), "deepseek-v4.1-flash-official")
+  // 2026-12-23 实测：venus-vision-llm 槽位的显示名 qwen3-vision
+  assert.equal(displayModelId("venus-vision-llm"), "qwen3-vision")
+  assert.equal(canonicalModelId("qwen3-vision"), "venus-vision-llm")
 })
 
 // ── 推理挡位：metadata 必须声明，否则 DSH / Codex 的选择器会缺项 ──────────
@@ -294,6 +297,8 @@ test("实测在跑的 DeepSeek 条目在 provider.models 里也带 variants（Co
 test("非推理模型不凭空声明 variants", () => {
   assert.equal(defaults["HY-Vision-2.0-instruct"].variants, undefined)
   assert.equal(providerModels()["HY-Vision-2.0-instruct"].variants, undefined)
+  assert.equal(defaults["qwen3-vision"].variants, undefined)
+  assert.equal(providerModels()["qwen3-vision"].variants, undefined)
 })
 
 // ─────────────────────────────────────────────────────────────
@@ -307,6 +312,8 @@ test("expectedServedModel：剥掉我们加的显示后缀，未知槽位原样�
   // 当前实测在跑的槽位 → 上游真正回的名字
   assert.equal(expectedServedModel("deepseek-v4.1-flash-official"), "deepseek-v4.1-flash-official")
   assert.equal(expectedServedModel("hunyuan-turbos-vision"), "HY-Vision-2.0-instruct")
+  // 2026-12-23 实测：venus-vision-llm 的响应体 model 是内部号 server:279790（不是显示名 qwen3-vision）
+  assert.equal(expectedServedModel("venus-vision-llm"), "server:279790")
   // 2026-12-23 实测：pro-official 服务的是 deepseek-v4.1-flash-external，
   // 显示名带我们加的后缀，剥掉才是上游回的名字
   assert.equal(expectedServedModel("deepseek-v4-pro-official"), "deepseek-v4.1-flash-external")

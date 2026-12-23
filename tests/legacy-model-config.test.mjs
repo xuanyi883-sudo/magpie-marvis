@@ -37,7 +37,7 @@ import { mergeModels } from "../src/hooks/config.mjs"
 const defaults = staticModels()
 const defaultKeys = Object.keys(defaults).sort()
 
-/** 2026-12-23 实测后的对外目录：恰好这 8 个 */
+/** 2026-12-23 实测后的对外目录：恰好这 9 个 */
 const CATALOG = [
   "HY-Vision-2.0-instruct",
   "deepseek-v4.1-flash-official",
@@ -47,6 +47,7 @@ const CATALOG = [
   "deepseek-v4-flash-volcengine",
   "hy4",
   "hy4-flash",
+  "qwen3-vision",
 ]
 
 /** 旧真实槽位：已离开展示目录，但上游仍认它们（现在会升级到当前实测槽位） */

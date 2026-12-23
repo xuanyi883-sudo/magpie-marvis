@@ -91,6 +91,8 @@ const DEFAULT_OUTPUT = 32_000
 const TABLE = [
   // ⚠ 2026-12-23 实测（官方客户端用量表 + 直连上游两个账号确认）。
   //   显示名 = 响应体里的真实模型名，槽位名写进 apiId —— 卡片上看到的就是实际在跑什么。
+  //   ⚠ 例外：venus-vision-llm 的响应体模型名是内部号 server:279790（模型自报 Qwen），
+  //     显示名沿用社区叫法 qwen3-vision。
   //   ⚠ 真实模型 id 不能直接当 `model` 传（会 400 无效模型id），只能填槽位名。
   //   ⚠ 2026-11-15：显示名**必须是纯 ASCII、不能有空格与全角括号**（否则部分客户端在回复阶段卡住）。
   //
@@ -107,6 +109,9 @@ const TABLE = [
   ["hy4", "hy4", 1_000_000, { reasoning: true, tools: true, vision: true, efforts: ["low", "high", "max"] }],
   ["hy4-flash", "hy4-flash", 1_000_000, { reasoning: true, tools: true, vision: true, efforts: ["low", "high", "max"] }],
   ["hunyuan-turbos-vision", "HY-Vision-2.0-instruct", 32_000, { vision: true }],
+  // 2026-12-23 实测：venus-vision-llm 槽位真实存在 —— 能看图、能调工具、无思考；
+  // 响应体 model 是内部号 server:279790（模型自报 Qwen）。显示名沿用其它实现的叫法 qwen3-vision。
+  ["venus-vision-llm", "qwen3-vision", 32_000, { vision: true, tools: true }],
 ]
 
 /**
@@ -237,7 +242,11 @@ export const PLUGIN_OPTIONS = Object.freeze([
  */
 export const OURS_DISPLAY_SUFFIX = "-antidowngrade"
 
+/** 显示名 ≠ 上游响应体模型名的例外：venus-vision-llm 响应体 model 是内部号 server:279790 */
+const SERVED_MODEL_OVERRIDE = Object.freeze({ "venus-vision-llm": "server:279790" })
+
 export function expectedServedModel(slot) {
+  if (SERVED_MODEL_OVERRIDE[slot]) return SERVED_MODEL_OVERRIDE[slot]
   const display = DISPLAY_BY_SLOT[slot] ?? slot
   return display.endsWith(OURS_DISPLAY_SUFFIX) ? display.slice(0, -OURS_DISPLAY_SUFFIX.length) : display
 }
