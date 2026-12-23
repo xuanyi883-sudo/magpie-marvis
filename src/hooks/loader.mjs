@@ -11,9 +11,11 @@
 
 import { randomUUID } from "node:crypto"
 import { existsSync, readFileSync } from "node:fs"
+import { homedir } from "node:os"
+import { join } from "node:path"
 import { BASE_V1, DEFAULT_MODEL, DISPLAY_BY_SLOT, PROVIDER, canonicalModelId, isUnavailableModel, FIRST_LINE_OPTION_KEY } from "../context.mjs"
 import { llmHeaders, llmHeadersSigned } from "../marvis/protocol.mjs"
-import { qimei36 as nativeQimei36, nativeFailReason } from "../marvis/fingerprint.mjs"
+import { qimei36Ready as nativeQimei36Ready, nativeFailReason } from "../marvis/fingerprint.mjs"
 import { normalizeTools } from "../marvis/tool-schema.mjs"
 import { InvalidImageError, normalizeMessages } from "../marvis/images.mjs"
 import { cooldownRemainingMs, recordRiskBlock, clearRiskCooldown } from "../marvis/cooldown.mjs"
@@ -110,18 +112,20 @@ const FALLBACK_FIRST_LINE = "You are Marvis, Tencent's AI assistant."
  * HOLD: 规则来自 README、CHANGELOG 与提交 b7555e7 的本地实测记录。
  * 检查出处：本仓库 README「设备指纹」、CHANGELOG 0.2.58、git show b7555e7。
  */
-function qimei36Option() {
+async function qimei36Option() {
   // 原生 Beacon 能出真值就优先用，macOS 与 Windows 一致；没装原生库才读配置文件。
   if (process.env.MARVIS_NATIVE_FINGERPRINT !== "0") {
-    const native = nativeQimei36()
+    // Windows 版 SDK 的 qimei 是异步算的（约 1 秒），等它就绪；macOS 上立刻返回。
+    const native = await nativeQimei36Ready()
     if (/^[0-9a-f]{36}$/.test(native)) return native
   }
   const reason = nativeFailReason()
   const hint = reason
     ? `原生 Beacon 没能算出指纹（${reason}）。请在 ~/.config/magpie-trae/marvis-qimei.json 写入 36 位十六进制 qimei36`
     : "请在 ~/.config/magpie-trae/marvis-qimei.json 写入 36 位十六进制 qimei36"
-  const file = (process.env.HOME ?? "") + '/.config/magpie-trae/marvis-qimei.json'
-  if (!process.env.HOME || !existsSync(file)) throw new Error(`缺少 Marvis 设备指纹配置。${hint}`)
+  const home = process.env.HOME || homedir()
+  const file = join(home, ".config", "magpie-trae", "marvis-qimei.json")
+  if (!home || !existsSync(file)) throw new Error(`缺少 Marvis 设备指纹配置。${hint}`)
   let raw
   try {
     raw = JSON.parse(readFileSync(file, "utf8"))
@@ -435,7 +439,7 @@ export function loaderHook(input, options = {}) {
               responseId: randomUUID(),
               model,
               nonce: randomUUID(),
-              qimei36: qimei36Option(),
+              qimei36: await qimei36Option(),
             })
           } catch (err) {
             throw new HeaderUnavailable(err?.message ?? String(err))

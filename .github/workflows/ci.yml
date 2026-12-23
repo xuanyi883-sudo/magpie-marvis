@@ -37,6 +37,23 @@ jobs:
       - name: 打包面预演
         run: npm pack --dry-run
 
+  windows-native:
+    # 在真 Windows 上验证 native/win32/ 的 Beacon SDK 能加载并算出指纹。
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Windows 原生指纹冒烟
+        run: node --test tests/windows-native.test.mjs
+
+      - name: 诊断（打印 SDK 各步返回值）
+        if: always()
+        run: node scripts/win-native-diag.mjs
+
   action-self-test:
     # 外部用户用的就是这一个复合动作；本仓库先自己用它检查自己。
     runs-on: ubuntu-latest
