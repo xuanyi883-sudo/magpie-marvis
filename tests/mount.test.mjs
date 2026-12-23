@@ -183,12 +183,15 @@ test("refresh 走串行锁（成对轮换的 token 不能被并发打掉）", ()
   assert.match(source, /metadata: \{ \.\.\.meta/)
 })
 
-test("native 目录若存在则 4 个文件必须齐全（缺一个就静默返回 null）", () => {
-  // ⚠ 4 个文件是**可选增强**，不随仓库分发（平台相关的二进制，体积大）。
+test("native 目录若存在则按平台要求文件齐全（缺一个就静默返回 null）", () => {
+  // ⚠ 原生文件是**可选增强**，不随仓库分发（平台相关的二进制，体积大）。
   //   目录不存在时直接跳过 —— 不能因为没装它就判测试失败。
   const dir = fileURLToPath(new URL("../native", import.meta.url))
   if (!existsSync(dir)) return
-  for (const f of ["beacon_napi.node", "qimei.dll", "beacon_sdk.dll", "beacon_wrapper.dll"]) {
+  const required = process.platform === "darwin"
+    ? ["beacon_napi.node", "Frameworks/BeaconAPI_Base.framework/Versions/A/BeaconAPI_Base"]
+    : ["beacon_napi.node", "qimei.dll", "beacon_sdk.dll", "beacon_wrapper.dll"]
+  for (const f of required) {
     assert.ok(existsSync(join(dir, f)), `native/${f} 必须齐全（else getUskey() 静默返回 null）`)
   }
 })

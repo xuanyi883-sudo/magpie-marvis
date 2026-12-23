@@ -78,6 +78,8 @@ const AUTH = Object.freeze({
 
 function withTempHome(fn) {
   const home = mkdtempSync(join(tmpdir(), "marvis-protocol-test-"))
+  const oldNative = process.env.MARVIS_NATIVE_FINGERPRINT
+  process.env.MARVIS_NATIVE_FINGERPRINT = '0'
   const oldHome = process.env.HOME
   const oldDisable = process.env.MARVIS_COOLDOWN_DISABLE
   process.env.HOME = home
@@ -85,6 +87,8 @@ function withTempHome(fn) {
   return Promise.resolve()
     .then(() => fn(home))
     .finally(() => {
+      if (oldNative === undefined) delete process.env.MARVIS_NATIVE_FINGERPRINT
+      else process.env.MARVIS_NATIVE_FINGERPRINT = oldNative
       if (oldHome === undefined) delete process.env.HOME
       else process.env.HOME = oldHome
       if (oldDisable === undefined) delete process.env.MARVIS_COOLDOWN_DISABLE
