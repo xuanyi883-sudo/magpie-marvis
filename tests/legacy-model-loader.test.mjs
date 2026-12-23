@@ -18,6 +18,7 @@
 //
 // 这个文件先于实现落地（红）：旧实现把 TABLE 外全部本地 404、fetch 0 次。
 
+import "./offline-home.mjs"
 import test from "node:test"
 import assert from "node:assert/strict"
 

@@ -21,10 +21,13 @@ import { homedir } from "node:os"
 import { join } from "node:path"
 
 import { llmHeadersSigned } from "../src/marvis/protocol.mjs"
+import { qimei36 as nativeQimei36 } from "../src/marvis/fingerprint.mjs"
 import { BASE_V1, DISPLAY_BY_SLOT, expectedServedModel } from "../src/context.mjs"
 
 /** 与 loader 一致：从 ~/.config/magpie-trae/marvis-qimei.json 读真指纹 */
 function qimei36Option() {
+  const native = nativeQimei36()
+  if (/^[0-9a-f]{36}$/.test(native)) return native
   const file = join(homedir(), ".config", "magpie-trae", "marvis-qimei.json")
   if (!existsSync(file)) throw new Error(`缺少 Marvis 设备指纹配置：${file}`)
   let raw

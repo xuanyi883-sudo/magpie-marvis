@@ -26,11 +26,14 @@ const HERE = dirname(fileURLToPath(import.meta.url))
 /** 插件根目录下的 native/ —— 可选 */
 export const NATIVE_DIR = join(HERE, "..", "..", "native")
 
-/** 四个文件一起才工作（beacon_napi.node 靠同目录兄弟 DLL 动态加载） */
-const REQUIRED = ["beacon_napi.node", "qimei.dll", "beacon_sdk.dll", "beacon_wrapper.dll"]
+/** Windows 四个文件一起才工作（beacon_napi.node 靠同目录兄弟 DLL 动态加载） */
+const REQUIRED_WIN = ["beacon_napi.node", "qimei.dll", "beacon_sdk.dll", "beacon_wrapper.dll"]
+/** macOS 只带 beacon_napi.node + Frameworks/BeaconAPI_Base.framework，符号链接由安装脚本创建 */
+const REQUIRED_MAC = ["beacon_napi.node", "Frameworks/BeaconAPI_Base.framework/Versions/A/BeaconAPI_Base"]
 
 /** 上游 appKey —— 来自官方安装包 resources/.env 的 MARVIS_QIMEI_APPKEY */
-const APP_VERSION = "1.60.3300.408"
+const APP_VERSION_WIN = "1.60.3300.408"
+const APP_VERSION_MAC = "1.60.3111"
 
 /** uskey 的字节长度 */
 export const USKEY_BYTES = 376
@@ -47,9 +50,12 @@ function tryBeacon() {
   if (beaconTried) return beacon
   beaconTried = true
   try {
-    if (!REQUIRED.every((f) => existsSync(join(NATIVE_DIR, f)))) return null
+    const isMac = process.platform === "darwin"
+    const required = isMac ? REQUIRED_MAC : REQUIRED_WIN
+    if (!required.every((f) => existsSync(join(NATIVE_DIR, f)))) return null
     const mod = require(join(NATIVE_DIR, "beacon_napi.node"))
-    if (mod.init({ appKey: protocolConfig().appKey, appVersion: APP_VERSION }) !== 0) return null
+    const appVersion = isMac ? APP_VERSION_MAC : APP_VERSION_WIN
+    if (mod.init({ appKey: protocolConfig().appKey, appVersion }) !== 0) return null
     beacon = mod
     return mod
   } catch {

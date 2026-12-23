@@ -3,6 +3,16 @@
 > 每个版本一节，**一条一行**，说用户能感知的变化。
 > 格式与规矩见 [UPDATING.md](./UPDATING.md)。
 
+## 0.2.64 — 2026-12-23
+
+**修（4100404：对齐官方 Mac 客户端身份与请求形状，不再依赖客户端运行）**
+
+- macOS 上可按平台识别官方 Marvis 1.60.3111 的 `beacon_napi.node` 与 `BeaconAPI_Base.framework`，直接用原生 Beacon 生成并读取本机真 `qimei36`；`sh scripts/install-native.sh` 运行一次后即可卸载官方客户端，不再需要手填 `marvis-qimei.json`
+- 请求头与 `MarvisExt` 对齐官方 Mac 客户端观察值：`agent_chat` / `main` / `login_type=6` / `reqScene=0` / `clientVersion` 与 `clientPlatformVersion` 为 `1.60.3111` / `X-Stainless-OS: Darwin`，并补上 `Marvis-Nonce`、`Ual-Access-Requestid`、`clientPlatform`、`clientPlatformVersion`
+- 签名使用官方 Mac `MARVIS_QIMEI_APPKEY=0MAC06Y3ZMNM1MH4`，Windows 平台默认值与 Python KAT 保持不变
+- `qimei36` 配置缺失或格式错时本地报错，不再发合成指纹；`4100404` 改为 `403` + 设备级暂停，不再让宿主把一次拒绝放大成十几次
+- `scripts/probe-served-model.mjs` 兼容本机账号格式与签名版请求头，优先读取原生指纹
+
 ## 0.2.63 — 2026-12-20
 
 **改（发布流程）**
