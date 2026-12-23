@@ -24,17 +24,29 @@ magpie plugin add github:xuanyi883-sudo/magpie-marvis
 
 ## 设备指纹
 
-必需。上游从 2026-11-18 起要求 uskey 每次请求现签，并带上这台机器自己的真 qimei36。随机串或合成值一律返回 `4100404`。
+必需。上游从 2026-11-18 起要求每个请求带一枚真 qimei36，随机串和合成值一律返回 `4100404`。
 
-### 办法一：原生 Beacon（推荐，macOS）
+这枚值**不是我们算的，是官方 Marvis 客户端在它的 Beacon SDK 里算的**，而且和这台机器、这个登录态绑定。所以能拿到它的路子只有一条：**用官方客户端生成，然后用它的结果**。
 
-装过官方 Marvis 客户端的话，跑一次：
+三条实测结论（2026-12-23，两个账号对照）：
+
+| 请求形状 | 指纹 | 结果 |
+| --- | --- | --- |
+| 旧形状（`preload_summary` / `auto_discovery`） | 官方那枚 | 4100404 |
+| 新形状（`agent_chat` / `main` / `login_type=6` / `reqScene=0`） | 第三方脚本申请的 | 4100404 |
+| 新形状 | 官方那枚 | **200** |
+
+也就是说：**请求形状和指纹值缺一不可**。第三方仓库脚本申请的指纹过不了门禁，README 里那条路是无效的。
+
+### 拿到官方那枚指纹
+
+macOS 上装一次官方 Marvis 客户端，登录，然后：
 
 ```sh
 sh scripts/install-native.sh
 ```
 
-它会读官方安装包的三个地方，把配套文件搬进插件 `native/`，并把这台机器的真 qimei36 写进配置：
+它做两件事：把官方的 Beacon SDK 搬进插件 `native/`，并用 SDK 在这台机器上算出真 qimei36 写进 `~/.config/magpie-trae/marvis-qimei.json`。
 
 | 官方来源 | 搬到插件哪 | 是什么 |
 | --- | --- | --- |
@@ -42,31 +54,28 @@ sh scripts/install-native.sh
 | `Marvis.app/Contents/Resources/build.json` | `native/keys.json` 的 `clientVersion` / `platformVersion` | 应用版本号 |
 | `Marvis.app/Contents/Resources/native/beacon/beacon_napi.node` + `~/Library/Application Support/com.tencent.mac.marvis/services/BeaconAPI_Base.framework` | `native/` 下 | Beacon SDK 本体 |
 
-跑完官方客户端可以卸载，插件之后不再需要它。
+跑完官方客户端可以卸载。**但那枚指纹要留着** —— 它和这台机器绑定，删了就又回到 4100404。
 
-**官方客户端升级后，重跑一次这个脚本就行。** `src/marvis/protocol.mjs` 和 `src/marvis/fingerprint.mjs` 优先读 `native/keys.json`，脚本读不到时才退回内置默认值。三个文件是一套，别只换一半。
+**官方客户端升级后重跑一次这个脚本**：`src/marvis/protocol.mjs` 和 `src/marvis/fingerprint.mjs` 优先读 `native/keys.json`，读不到才退回内置默认值。三个文件是一套，别只换一半。
 
-### 办法二：配置文件
+### 不用原生 SDK 行不行
 
-没有原生 Beacon 时用，不需要装官方客户端，也不需要任何 DLL。用 [Marvis-proxy-public](https://github.com/yy158358/Marvis-proxy-public) 仓库里的脚本申请一枚 36 位十六进制指纹：
-
-```sh
-python3 tools/qimei36_gen.py
-```
-
-写到 `~/.config/magpie-trae/marvis-qimei.json`：
+行，但要**自己把那枚官方指纹写进配置**：
 
 ```json
-{ "qimei36": "36 位十六进制指纹" }
+// ~/.config/magpie-trae/marvis-qimei.json
+{ "qimei36": "官方客户端算出来的那 36 位十六进制值" }
 ```
 
-不要提交这个文件。一枚指纹只给一台机器用，多处同时使用会被上游一起拒绝。
+实测：纯 JS 签名 + 这枚指纹，不装原生文件也能返回 200。插件优先用 `native/` 里的官方 SDK 算，算不出来就用这份配置。
+
+第三方仓库 [Marvis-proxy-public](https://github.com/yy158358/Marvis-proxy-public) 的 `tools/qimei36_gen.py` 申请的指纹**实测过不了门禁**，别用。
 
 配置文件缺失或格式不对时，插件在本地报错，不会拿合成值去发请求。
 
 ### Windows
 
-Windows 没有官方安装脚本。自行把 `beacon_napi.node`、`qimei.dll`、`beacon_sdk.dll`、`beacon_wrapper.dll` 四个文件放进 `native/`，并手写 `native/keys.json`（`appKey` 用 `0WIN06Y06DKV1IUQ`）。凑不齐就退回配置文件那条路。
+Windows 没有官方安装脚本。自行把 `beacon_napi.node`、`qimei.dll`、`beacon_sdk.dll`、`beacon_wrapper.dll` 四个文件放进 `native/`，并手写 `native/keys.json`（`appKey` 用 `0WIN06Y06DKV1IUQ`）。凑不齐就退回配置文件那条路，但指纹得是官方客户端在**这台 Windows 机器**上算出来的那枚。
 
 ## 模型
 
@@ -124,7 +133,7 @@ Claude 和 GPT 那几个槽位已经从代码里删干净了：实测免费账�
 
 - 非官方插件。Marvis 随时可能改协议。
 - 登录态约 30 天，插件串行刷新 token。在 Marvis 客户端同时登录同一个号，两边会互相打掉登录态。
-- 真 qimei36 必须自己提供：原生 Beacon 或配置文件，二选一。
+- 真 qimei36 必须自己提供：原生 Beacon 或配置文件，二选一。第三方脚本申请的指纹实测无效。
 - 上游的模型注册表加密下发，插件里的清单靠实测维护，会滞后。
 
 ## 开发
