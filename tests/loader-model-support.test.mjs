@@ -16,6 +16,7 @@
 //
 // 全部离线：mock 掉 globalThis.fetch，不需要真实凭据、不碰真实上游。
 
+import "./offline-home.mjs"
 import test from "node:test"
 import assert from "node:assert/strict"
 
