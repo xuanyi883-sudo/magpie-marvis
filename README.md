@@ -26,7 +26,7 @@ magpie plugin add github:xuanyi883-sudo/magpie-marvis
 
 必需。上游从 2026-11-18 起要求每个请求带一枚真 qimei36，随机串和合成值一律返回 `4100404`。
 
-这枚值**不是我们算的，是官方 Marvis 客户端在它的 Beacon SDK 里算的**，而且和这台机器、这个登录态绑定。所以能拿到它的路子只有一条：**用官方客户端生成，然后用它的结果**。
+这枚值**不是我们算的，是官方 Marvis 客户端在它的 Beacon SDK 里算的**，而且和这台机器绑定。仓库已经把官方 macOS 版 Beacon SDK 打包进 `native/`，macOS 用户装上插件就能自动算本机真指纹，什么都不用填。
 
 三条实测结论（2026-12-23，两个账号对照）：
 
@@ -36,46 +36,37 @@ magpie plugin add github:xuanyi883-sudo/magpie-marvis
 | 新形状（`agent_chat` / `main` / `login_type=6` / `reqScene=0`） | 第三方脚本申请的 | 4100404 |
 | 新形状 | 官方那枚 | **200** |
 
-也就是说：**请求形状和指纹值缺一不可**。第三方仓库脚本申请的指纹过不了门禁，README 里那条路是无效的。
+也就是说：**请求形状和指纹值缺一不可**。第三方仓库脚本申请的指纹过不了门禁，别用。
 
-### 拿到官方那枚指纹
+### 指纹怎么算出来的
 
-macOS 上装一次官方 Marvis 客户端，登录，然后：
+Beacon SDK 会根据**它所在机器的硬件信息**动态算一枚指纹。所以：
 
-```sh
-sh scripts/install-native.sh
-```
+- 同一台机器上，怎么算都是同一枚
+- 把 `native/` 下的文件拷到别的机器，算出来的是**那台机器**自己的指纹
+- 这三个文件里不存任何人的指纹，只是算法本体，谁用都不泄露别人
 
-它做两件事：把官方的 Beacon SDK 搬进插件 `native/`，并用 SDK 在这台机器上算出真 qimei36 写进 `~/.config/magpie-trae/marvis-qimei.json`。
+### Windows 用户
 
-| 官方来源 | 搬到插件哪 | 是什么 |
-| --- | --- | --- |
-| `Marvis.app/Contents/Resources/.env` | `native/keys.json` 的 `appKey` | `MARVIS_QIMEI_APPKEY` |
-| `Marvis.app/Contents/Resources/build.json` | `native/keys.json` 的 `clientVersion` / `platformVersion` | 应用版本号 |
-| `Marvis.app/Contents/Resources/native/beacon/beacon_napi.node` + `~/Library/Application Support/com.tencent.mac.marvis/services/BeaconAPI_Base.framework` | `native/` 下 | Beacon SDK 本体 |
+Windows 版官方客户端用的是另一套 SDK（`beacon_napi.node` + `qimei.dll` + `beacon_sdk.dll` + `beacon_wrapper.dll`），需要自行从 Windows 版客户端取，放进 `native/` 并手写 `native/keys.json`（`appKey` 用 `0WIN06Y06DKV1IUQ`）。凑不齐就走下面的配置文件方式。
 
-跑完官方客户端可以卸载。**但那枚指纹要留着** —— 它和这台机器绑定，删了就又回到 4100404。
+### 官方客户端升级后
 
-**官方客户端升级后重跑一次这个脚本**：`src/marvis/protocol.mjs` 和 `src/marvis/fingerprint.mjs` 优先读 `native/keys.json`，读不到才退回内置默认值。三个文件是一套，别只换一半。
+appKey 和版本号可能会变。macOS 上重跑一次 `sh scripts/install-native.sh` 即可：它从官方安装包读三处并同步到 `native/`，不用改代码。`src/marvis/protocol.mjs` 和 `src/marvis/fingerprint.mjs` 优先读 `native/keys.json`，没有该文件才退回内置默认值。
 
-### 不用原生 SDK 行不行
+### 配置文件（备用）
 
-行，但要**自己把那枚官方指纹写进配置**：
+没有原生 SDK 时，把一枚**官方客户端算出来的**真指纹写进 `~/.config/magpie-trae/marvis-qimei.json`：
 
 ```json
-// ~/.config/magpie-trae/marvis-qimei.json
 { "qimei36": "官方客户端算出来的那 36 位十六进制值" }
 ```
 
-实测：纯 JS 签名 + 这枚指纹，不装原生文件也能返回 200。插件优先用 `native/` 里的官方 SDK 算，算不出来就用这份配置。
+实测：纯 JS 签名 + 这枚指纹，不装原生文件也能返回 200。
 
 第三方仓库 [Marvis-proxy-public](https://github.com/yy158358/Marvis-proxy-public) 的 `tools/qimei36_gen.py` 申请的指纹**实测过不了门禁**，别用。
 
 配置文件缺失或格式不对时，插件在本地报错，不会拿合成值去发请求。
-
-### Windows
-
-Windows 没有官方安装脚本。自行把 `beacon_napi.node`、`qimei.dll`、`beacon_sdk.dll`、`beacon_wrapper.dll` 四个文件放进 `native/`，并手写 `native/keys.json`（`appKey` 用 `0WIN06Y06DKV1IUQ`）。凑不齐就退回配置文件那条路，但指纹得是官方客户端在**这台 Windows 机器**上算出来的那枚。
 
 ## 模型
 

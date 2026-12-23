@@ -1,10 +1,9 @@
 #!/bin/sh
 # 从已安装的官方 Marvis 客户端取原生 Beacon 文件与协议常量到插件 native/。
 #
-# 只需运行一次；之后插件不依赖官方客户端。
-#
-# ⚠ 官方 Marvis 升级后要重跑一次本脚本 —— 它会重新读官方安装包里的
-#   appKey / 版本号 / 原生二进制，三个文件一起换掉，别只换一半。
+# macOS 用户装完插件就已经能用（仓库自带 macOS 版 SDK）；本脚本只在
+# 官方客户端升级后需要重跑一次，用于同步新的 appKey / 版本号 / 二进制。
+# 三个文件一起换掉，别只换一半。
 #
 # 读的三处（官方客户端 → 插件）：
 #   1. Resources/.env 的 MARVIS_QIMEI_APPKEY  → native/keys.json 的 appKey
