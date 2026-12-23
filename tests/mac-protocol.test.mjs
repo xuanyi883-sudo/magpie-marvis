@@ -1,13 +1,71 @@
 import test from "node:test"
 import assert from "node:assert/strict"
+import { createDecipheriv } from "node:crypto"
 import { mkdtempSync, writeFileSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
 import { loaderHook } from "../src/hooks/loader.mjs"
+import { llmHeadersSigned } from "../src/marvis/protocol.mjs"
+import { deriveDev18 } from "../src/marvis/uskey.mjs"
+
+const K_AES = Buffer.from("b3641ea93bf54cf4338bcd6c20121641", "hex")
+const K_TEA = Buffer.from("b3641ea93bf54cf4338bcd6c20164178", "hex")
+const C_CONST = Buffer.from("b3641e533bf54534358bcd6520111645", "hex")
+const ALPHA = "CDABEFIJHGKLOPMNQRSTWXUVYZabecdfighlmjpqknouyzvrstwx0312546978+/"
+const STD = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+const INV = Object.fromEntries([...ALPHA].map((c, i) => [c, STD[i]]))
+const DELTA = 0x9e3779b9
+
+function xor(a, b) {
+  return Buffer.from(a.map((x, i) => x ^ b[i % b.length]))
+}
+
+function teaBlock(block) {
+  const k = [0, 4, 8, 12].map((i) => K_TEA.readUInt32BE(i))
+  let w0 = block.readUInt32BE(0), w1 = block.readUInt32BE(4)
+  let s = (DELTA * 16) >>> 0
+  for (let i = 0; i < 16; i++) {
+    w1 = (w1 - (((((w0 << 4) >>> 0) + k[2]) >>> 0) ^ ((w0 + s) >>> 0) ^ (((w0 >>> 5) + k[3]) >>> 0))) >>> 0
+    w0 = (w0 - (((((w1 << 4) >>> 0) + k[0]) >>> 0) ^ ((w1 + s) >>> 0) ^ (((w1 >>> 5) + k[1]) >>> 0))) >>> 0
+    s = (s - DELTA) >>> 0
+  }
+  const out = Buffer.allocUnsafe(8)
+  out.writeUInt32BE(w0 >>> 0, 0)
+  out.writeUInt32BE(w1 >>> 0, 4)
+  return out
+}
+
+// 从公开接口返回的 uskey 里读出 TLV[8:24]，验证真正写进签名的 BUSID
+function tlvBusId(uskey, dev18) {
+  const raw = Buffer.from([...uskey].map((c) => INV[c] ?? c).join(""), "base64")
+  const decipher = createDecipheriv("aes-128-cbc", K_AES, K_AES)
+  decipher.setAutoPadding(false)
+  const dec = Buffer.concat([decipher.update(raw.subarray(24)), decipher.final()])
+  const ks = xor(dev18.subarray(2, 18), C_CONST)
+  const cipherText = xor(dec, ks)
+  let prevS = Buffer.alloc(8), prevC = Buffer.alloc(8)
+  const stream = Buffer.alloc(cipherText.length)
+  for (let i = 0; i < cipherText.length; i += 8) {
+    const c = cipherText.subarray(i, i + 8)
+    const s = teaBlock(xor(c, prevS))
+    xor(s, prevC).copy(stream, i)
+    prevS = s
+    prevC = c
+  }
+  return stream.subarray(9 + 8, 9 + 24).toString("ascii")
+}
 
 const CHAT_URL = "https://yybadaccess.3g.qq.com/v1/chat/completions"
 const TEST_QIMEI = "0123456789abcdef012345673000deadbeef"
+const PROTOCOL_ENV = [
+  "MARVIS_QIMEI_APPKEY", "MARVIS_CLIENT_VERSION", "MARVIS_PLATFORM_VERSION",
+  "MARVIS_OS_VERSION", "MARVIS_LOGIN_APPID", "MARVIS_GATEWAY_VERSION",
+]
+
+test.before(() => {
+  for (const name of PROTOCOL_ENV) delete process.env[name]
+})
 const AUTH = Object.freeze({
   access: "mv_test_offline_only",
   uid: "0123456789abcdef0123456789abcdef",
@@ -79,8 +137,9 @@ test("请求头形状对齐 MarvisHost 观察到的字段", async () => {
       assert.equal(h.get("Ual-Access-Login-Type"), "6")
       assert.equal(h.get("Ual-Access-Requestid"), h.get("Marvis-Response-ID"))
       assert.ok(h.get("Marvis-Nonce"), "Marvis-Nonce 必须有值")
-      assert.ok(h.has("Ual-Access-Login-Appid"))
-      assert.ok(h.has("Marvis-Gateway-Version"))
+      assert.equal(h.has("Ual-Access-Login-Appid"), false)
+      assert.equal(h.has("Marvis-Gateway-Version"), false)
+      assert.equal(h.get("X-Stainless-OS"), "Darwin")
 
       const ext = JSON.parse(h.get("Ual-Access-MarvisExt"))
       assert.deepEqual(Object.keys(ext), [
@@ -91,11 +150,24 @@ test("请求头形状对齐 MarvisHost 观察到的字段", async () => {
       assert.equal(ext.reqScene, 0)
       assert.equal(ext.nonce, h.get("Marvis-Nonce"))
       assert.equal(ext.clientPlatform, "Windows")
-      assert.equal(ext.clientPlatformVersion, "1.60.3800.92")
+      assert.equal(ext.clientVersion, "1.60.3111")
+      assert.equal(ext.clientPlatformVersion, "1.60.3111")
     } finally {
       s.restore()
     }
   })
+})
+
+test("darwin 签名使用官方 Mac appKey 和版本号", () => {
+  const acct = {
+    openid: "0".repeat(32), accessToken: "tok", guid: "g".repeat(32),
+  }
+  const qimei36 = "0123456789abcdef012345673000deadbeef"
+  const h = llmHeadersSigned(acct, { model: "main-auto", nonce: "nonce-1", qimei36 })
+  const ext = JSON.parse(h["Ual-Access-MarvisExt"])
+  assert.equal(ext.clientVersion, "1.60.3111")
+  assert.equal(ext.clientPlatformVersion, "1.60.3111")
+  assert.equal(tlvBusId(ext.uskey, deriveDev18(acct.openid, qimei36)), "0MAC06Y3ZMNM1MH4")
 })
 
 test("连续风控只出网一次，冷却期内本地 403 不再发请求", async () => {

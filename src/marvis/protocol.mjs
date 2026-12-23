@@ -20,9 +20,40 @@ const CHAT_SCENE = "agent_chat"
 const CHAT_AGENT_TAG = "main"
 const CHAT_LOGIN_TYPE = "6"
 const CHAT_REQ_SCENE = 0
-const CHAT_CLIENT_VERSION = "1.60.3800.870"
-const CHAT_PLATFORM_VERSION = "1.60.3800.92"
 const CHAT_CLIENT_PLATFORM = "Windows"
+
+/**
+ * 平台协议常量。默认值来自官方 Marvis 1.60.3111 安装包；env 可覆盖。
+ * Windows 版本号沿用现有值（没有本次 Mac 安装包证据可替换）。
+ */
+const PROTOCOL = process.platform === "darwin" ? {
+  appKey: "0MAC06Y3ZMNM1MH4",
+  clientVersion: "1.60.3111",
+  platformVersion: "1.60.3111",
+  osVersion: "Windows-10-10.0.26200",
+  stainlessOS: "Darwin",
+} : {
+  appKey: "0WIN06Y06DKV1IUQ",
+  clientVersion: "1.60.3800.870",
+  platformVersion: "1.60.3800.92",
+  osVersion: "Windows-10-10.0.26200",
+  stainlessOS: "Windows",
+}
+
+function envOr(name, fallback) {
+  const value = process.env[name]
+  return value ? String(value) : fallback
+}
+
+export function protocolConfig() {
+  return {
+    ...PROTOCOL,
+    appKey: envOr("MARVIS_QIMEI_APPKEY", PROTOCOL.appKey),
+    clientVersion: envOr("MARVIS_CLIENT_VERSION", PROTOCOL.clientVersion),
+    platformVersion: envOr("MARVIS_PLATFORM_VERSION", PROTOCOL.platformVersion),
+    osVersion: envOr("MARVIS_OS_VERSION", PROTOCOL.osVersion),
+  }
+}
 
 /**
  * 模型网关要求的 `Ual-Access-MarvisExt` 值。
@@ -37,17 +68,18 @@ const CHAT_CLIENT_PLATFORM = "Windows"
  */
 export function marvisExt(acct, opts = {}) {
   const qimei = String(opts.qimei36 ?? qimei36() ?? "")
+  const cfg = protocolConfig()
   return JSON.stringify({
     ...(qimei ? { qimei36: qimei } : {}),
-    osVersion: "Windows-10-10.0.26200",
+    osVersion: cfg.osVersion,
     guid: acct.guid ?? "",
     uskey: opts.uskey ?? uskeyOf(BUSINESS_ID),
     nonce: String(opts.nonce ?? randomUUID()),
     reqScene: CHAT_REQ_SCENE,
     taskType: "user",
-    clientVersion: acct.clientVersion ?? CHAT_CLIENT_VERSION,
+    clientVersion: acct.clientVersion ?? cfg.clientVersion,
     clientPlatform: CHAT_CLIENT_PLATFORM,
-    clientPlatformVersion: CHAT_PLATFORM_VERSION,
+    clientPlatformVersion: cfg.platformVersion,
     isIoa: false,
   })
 }
@@ -67,13 +99,16 @@ export function marvisExt(acct, opts = {}) {
 export function llmHeaders(acct, opts = {}) {
   const nonce = String(opts.nonce ?? randomUUID())
   const responseId = String(opts.responseId ?? randomUUID())
+  const cfg = protocolConfig()
+  const loginAppid = process.env.MARVIS_LOGIN_APPID
+  const gatewayVersion = process.env.MARVIS_GATEWAY_VERSION
   return {
     Accept: "application/json",
     "Content-Type": "application/json",
     "User-Agent": CLIENT,
     "X-Stainless-Lang": "python",
     "X-Stainless-Package-Version": "2.32.0",
-    "X-Stainless-OS": "Windows",
+    "X-Stainless-OS": cfg.stainlessOS,
     "X-Stainless-Arch": "other:amd64",
     "X-Stainless-Runtime": "CPython",
     "X-Stainless-Runtime-Version": "3.11.9",
@@ -83,7 +118,7 @@ export function llmHeaders(acct, opts = {}) {
     "Ual-Access-Openid": acct.openid,
     "Ual-Access-Access-Token": acct.accessToken,
     "Ual-Access-Login-Type": CHAT_LOGIN_TYPE,
-    "Ual-Access-Login-Appid": process.env.MARVIS_LOGIN_APPID ?? "",
+    ...(loginAppid ? { "Ual-Access-Login-Appid": loginAppid } : {}),
     "Ual-Access-Guid": acct.guid ?? "",
     "Ual-Access-Requestid": responseId,
     "Marvis-AgentTag": opts.agentTag ?? CHAT_AGENT_TAG,
@@ -91,7 +126,7 @@ export function llmHeaders(acct, opts = {}) {
     "Marvis-Response-ID": responseId,
     "Marvis-Scene": opts.scene ?? CHAT_SCENE,
     "Marvis-Nonce": nonce,
-    "Marvis-Gateway-Version": process.env.MARVIS_GATEWAY_VERSION ?? "",
+    ...(gatewayVersion ? { "Marvis-Gateway-Version": gatewayVersion } : {}),
     "Marvis-Protocol-Version": "1000",
     "X-Device-GUID": acct.guid ?? "",
     "Ual-Access-MarvisExt": opts.ext ?? marvisExt(acct, { nonce }),
@@ -168,6 +203,7 @@ export function llmHeadersSigned(acct, ctx = {}) {
   const accountKey = String(acct.openid ?? acct.guid ?? "")
   const qimei = String(ctx.qimei36 ?? deriveQimei36(accountKey))
   const dev18 = deriveDev18(accountKey, qimei)
+  const cfg = protocolConfig()
 
   const busInfo = [
     "marvisAgentTag=" + agentTag,
@@ -178,7 +214,7 @@ export function llmHeadersSigned(acct, ctx = {}) {
     "nonce=" + nonce,
     "originOpenID=" + openid,
   ].join("&")
-  const uskey = mintUskey({ qimei36: qimei, busInfo, dev18 })
+  const uskey = mintUskey({ qimei36: qimei, busInfo, busId: cfg.appKey, dev18 })
   const ext = marvisExt(acct, { nonce, qimei36: qimei, uskey })
 
   return {

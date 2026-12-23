@@ -18,6 +18,7 @@ import { createRequire } from "node:module"
 import { existsSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
+import { protocolConfig } from "./protocol.mjs"
 
 const require = createRequire(import.meta.url)
 
@@ -28,8 +29,7 @@ export const NATIVE_DIR = join(HERE, "..", "..", "native")
 /** 四个文件一起才工作（beacon_napi.node 靠同目录兄弟 DLL 动态加载） */
 const REQUIRED = ["beacon_napi.node", "qimei.dll", "beacon_sdk.dll", "beacon_wrapper.dll"]
 
-/** 上游 appKey —— 来自 Marvis 的 resources/.env 的 MARVIS_QIMEI_APPKEY */
-const APP_KEY = "0WIN06Y06DKV1IUQ"
+/** 上游 appKey —— 来自官方安装包 resources/.env 的 MARVIS_QIMEI_APPKEY */
 const APP_VERSION = "1.60.3300.408"
 
 /** uskey 的字节长度 */
@@ -49,7 +49,7 @@ function tryBeacon() {
   try {
     if (!REQUIRED.every((f) => existsSync(join(NATIVE_DIR, f)))) return null
     const mod = require(join(NATIVE_DIR, "beacon_napi.node"))
-    if (mod.init({ appKey: APP_KEY, appVersion: APP_VERSION }) !== 0) return null
+    if (mod.init({ appKey: protocolConfig().appKey, appVersion: APP_VERSION }) !== 0) return null
     beacon = mod
     return mod
   } catch {

@@ -76,13 +76,13 @@ function weekJson(sec, count = 19) {
   if (b.length !== JSON_BYTES) throw new Error(`week json length ${b.length}`)
   return b
 }
-function buildTlv(busInfo, qimei36, nowMs, rnd8, blob, weekCount, anchorSec) {
+function buildTlv(busId, busInfo, qimei36, nowMs, rnd8, blob, weekCount, anchorSec) {
   const qb = Buffer.from(qimei36, "hex")
   if (qb.length !== 18) throw new Error("qimei36 must be 36 hex chars")
   const ts = nowMs, sec = anchorSec ?? Math.floor(ts / 1000)
   const tlv = Buffer.from(TLV_TEMPLATE)
   tlv.writeUInt16BE(TLV_BYTES - 2, OFF.LEN)
-  Buffer.from(BUSID).copy(tlv, OFF.BUSID)
+  Buffer.from(busId).copy(tlv, OFF.BUSID)
   qb.copy(tlv, OFF.QIMEI1); qb.copy(tlv, OFF.QIMEI2)
   createHash("md5").update(busInfo).digest().copy(tlv, OFF.MD5)
   tlv.writeBigUInt64BE(BigInt(ts), OFF.MS)
@@ -99,10 +99,11 @@ function b64Custom(raw) {
   return Buffer.from(raw.toString("base64"), "ascii").toString("latin1")
     .split("").map(c => REV[c] ?? c).join("")
 }
-export function mintUskey({ qimei36, busInfo, dev18 = randomBytes(18), nowMs = Date.now(),
-  rnd8 = randomBytes(8), blob, head8 = randomBytes(8), weekCount = 19, anchorSec }) {
+export function mintUskey({ qimei36, busInfo, busId = BUSID, dev18 = randomBytes(18),
+  nowMs = Date.now(), rnd8 = randomBytes(8), blob, head8 = randomBytes(8),
+  weekCount = 19, anchorSec }) {
   if (dev18.length !== 18) throw new Error("dev18 must be 18 bytes")
-  const tlv = buildTlv(busInfo, qimei36, nowMs, rnd8, blob, weekCount, anchorSec)
+  const tlv = buildTlv(busId, busInfo, qimei36, nowMs, rnd8, blob, weekCount, anchorSec)
   const head = Buffer.from(head8); head[0] = (head[0] & 0xf8) | 0x06
   const stream = Buffer.concat([head, Buffer.from([STREAM_FLAG]), tlv, Buffer.alloc(7)])
   if (stream.length !== PAYLOAD_BYTES) throw new Error(`stream length ${stream.length}`)
