@@ -13,7 +13,7 @@ import { randomUUID } from "node:crypto"
 import { existsSync, readFileSync } from "node:fs"
 import { BASE_V1, DEFAULT_MODEL, DISPLAY_BY_SLOT, PROVIDER, canonicalModelId, isUnavailableModel, FIRST_LINE_OPTION_KEY } from "../context.mjs"
 import { llmHeaders, llmHeadersSigned } from "../marvis/protocol.mjs"
-import { qimei36 as nativeQimei36 } from "../marvis/fingerprint.mjs"
+import { qimei36 as nativeQimei36, nativeFailReason } from "../marvis/fingerprint.mjs"
 import { normalizeTools } from "../marvis/tool-schema.mjs"
 import { InvalidImageError, normalizeMessages } from "../marvis/images.mjs"
 import { cooldownRemainingMs, recordRiskBlock, clearRiskCooldown } from "../marvis/cooldown.mjs"
@@ -116,7 +116,10 @@ function qimei36Option() {
     const native = nativeQimei36()
     if (/^[0-9a-f]{36}$/.test(native)) return native
   }
-  const hint = "请在 ~/.config/magpie-trae/marvis-qimei.json 写入 36 位十六进制 qimei36"
+  const reason = nativeFailReason()
+  const hint = reason
+    ? `原生 Beacon 没能算出指纹（${reason}）。请在 ~/.config/magpie-trae/marvis-qimei.json 写入 36 位十六进制 qimei36`
+    : "请在 ~/.config/magpie-trae/marvis-qimei.json 写入 36 位十六进制 qimei36"
   const file = (process.env.HOME ?? "") + '/.config/magpie-trae/marvis-qimei.json'
   if (!process.env.HOME || !existsSync(file)) throw new Error(`缺少 Marvis 设备指纹配置。${hint}`)
   let raw
