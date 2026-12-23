@@ -3,6 +3,14 @@
 > 每个版本一节，**一条一行**，说用户能感知的变化。
 > 格式与规矩见 [UPDATING.md](./UPDATING.md)。
 
+## 0.2.66 — 2026-12-23
+
+**改（README 按实测重写）**
+
+- README 按当前实际状态重写：登录方式改成表、指纹分「原生 Beacon」与「配置文件」两条路、模型表换成实测的 8 个、补上设备级暂停的退避说明
+- 修正 `scripts/probe-served-model.mjs` 的默认槽位（原来还是已删除的 `main-auto` / `deepseek-v4-pro-external`）
+- 修正 `tests/e2e-live.test.mjs` 头部的跑法说明（文件已改名为 `.test.mjs`）
+
 ## 0.2.65 — 2026-12-23
 
 **改（模型目录换成实测清单，官方升级后重跑脚本即可）**
