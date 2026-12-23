@@ -154,8 +154,8 @@ test("请求头形状对齐 MarvisHost 观察到的字段", async () => {
       assert.equal(ext.reqScene, 0)
       assert.equal(ext.nonce, h.get("Marvis-Nonce"))
       assert.equal(ext.clientPlatform, "Windows")
-      assert.equal(ext.clientVersion, process.platform === "darwin" ? "1.60.3111" : "1.60.3800.870")
-      assert.equal(ext.clientPlatformVersion, process.platform === "darwin" ? "1.60.3111" : "1.60.3800.92")
+      assert.equal(ext.clientVersion, "1.60.3111", "keys.json 随仓库分发，版本以它为准")
+      assert.equal(ext.clientPlatformVersion, "1.60.3111", "keys.json 随仓库分发，版本以它为准")
     } finally {
       s.restore()
     }
@@ -169,10 +169,9 @@ test("签名使用平台默认 appKey 和版本号", () => {
   const qimei36 = "0123456789abcdef012345673000deadbeef"
   const h = llmHeadersSigned(acct, { model: "main-auto", nonce: "nonce-1", qimei36 })
   const ext = JSON.parse(h["Ual-Access-MarvisExt"])
-  const mac = process.platform === "darwin"
-  assert.equal(ext.clientVersion, mac ? "1.60.3111" : "1.60.3800.870")
-  assert.equal(ext.clientPlatformVersion, mac ? "1.60.3111" : "1.60.3800.92")
-  assert.equal(tlvBusId(ext.uskey, deriveDev18(acct.openid, qimei36)), mac ? "0MAC06Y3ZMNM1MH4" : "0WIN06Y06DKV1IUQ")
+  assert.equal(ext.clientVersion, "1.60.3111", "keys.json 随仓库分发，版本以它为准")
+  assert.equal(ext.clientPlatformVersion, "1.60.3111", "keys.json 随仓库分发，版本以它为准")
+  assert.equal(tlvBusId(ext.uskey, deriveDev18(acct.openid, qimei36)), "0MAC06Y3ZMNM1MH4", "appKey 以 keys.json 为准")
 })
 
 test("连续风控只出网一次，冷却期内本地 403 不再发请求", async () => {
