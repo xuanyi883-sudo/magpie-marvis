@@ -15,12 +15,28 @@
 //
 // 退出码：0 = 全部一致；2 = 有账号被路由到别的快照；1 = 没有可用账号 / 读不到配置
 
+import { randomUUID } from "node:crypto"
 import { readFileSync, existsSync } from "node:fs"
 import { homedir } from "node:os"
 import { join } from "node:path"
 
-import { llmHeaders } from "../src/marvis/protocol.mjs"
+import { llmHeadersSigned } from "../src/marvis/protocol.mjs"
 import { BASE_V1, DISPLAY_BY_SLOT, expectedServedModel } from "../src/context.mjs"
+
+/** 与 loader 一致：从 ~/.config/magpie-trae/marvis-qimei.json 读真指纹 */
+function qimei36Option() {
+  const file = join(homedir(), ".config", "magpie-trae", "marvis-qimei.json")
+  if (!existsSync(file)) throw new Error(`缺少 Marvis 设备指纹配置：${file}`)
+  let raw
+  try {
+    raw = JSON.parse(readFileSync(file, "utf8"))
+  } catch {
+    throw new Error(`Marvis 设备指纹配置不是合法 JSON：${file}`)
+  }
+  const v = String(raw?.qimei36 ?? "").trim().toLowerCase()
+  if (!/^[0-9a-f]{36}$/.test(v)) throw new Error(`Marvis 设备指纹配置格式不对：${file}`)
+  return v
+}
 
 const DEFAULT_SLOTS = ["main-auto", "deepseek-v4-pro-external"]
 const TIMEOUT_MS = 60_000
@@ -58,7 +74,7 @@ function accounts() {
   }
   const list = []
   for (const [key, v] of Object.entries(json ?? {})) {
-    if (!key.startsWith("marvis#") || !v || typeof v !== "object") continue
+    if (!(key === "marvis" || key.startsWith("marvis#")) || !v || typeof v !== "object") continue
     const meta = v.metadata ?? {}
     list.push({
       key,
@@ -84,7 +100,15 @@ function accounts() {
 async function servedModel(acct, slot) {
   const res = await fetch(`${BASE_V1}/chat/completions`, {
     method: "POST",
-    headers: llmHeaders(acct, { scene: "preload_summary", agentTag: "auto_discovery" }),
+    headers: llmHeadersSigned(acct, {
+      scene: "agent_chat",
+      agentTag: "main",
+      conversationId: randomUUID(),
+      responseId: randomUUID(),
+      nonce: randomUUID(),
+      model: slot,
+      qimei36: qimei36Option(),
+    }),
     body: JSON.stringify({
       model: slot,
       stream: true,

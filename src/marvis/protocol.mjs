@@ -15,27 +15,39 @@ import { mintUskey, deriveQimei36, deriveDev18 } from "./uskey.mjs"
 import { ACCESS_KEY, BUSINESS_ID, CLIENT, BROWSER_UA, BASE } from "../context.mjs"
 import { uskeyOf, qimei36 } from "./fingerprint.mjs"
 
+/** 聊天请求形状对齐 Marvis 1.60.3111 Mac 客户端观察值 */
+const CHAT_SCENE = "agent_chat"
+const CHAT_AGENT_TAG = "main"
+const CHAT_LOGIN_TYPE = "6"
+const CHAT_REQ_SCENE = 0
+const CHAT_CLIENT_VERSION = "1.60.3800.870"
+const CHAT_PLATFORM_VERSION = "1.60.3800.92"
+const CHAT_CLIENT_PLATFORM = "Windows"
+
 /**
  * 模型网关要求的 `Ual-Access-MarvisExt` 值。
  *
- * 字段来源（照抄 Marvis agent 的 `build_llm_auth_headers`）：
- *   qimei36 / osVersion / guid / uskey（现签）/ nonce（uuid）/ reqScene / taskType / clientVersion / isIoa
+ * 字段顺序按 MarvisHost 里观察到的字段表固定：
+ *   qimei36 / osVersion / guid / uskey / nonce / reqScene / taskType /
+ *   clientVersion / clientPlatform / clientPlatformVersion / isIoa
  *
  * @param {{ guid: string, clientVersion?: string }} acct
+ * @param {{ nonce?: string, qimei36?: string, uskey?: string }} [opts]
  * @returns {string} 紧凑 JSON（不能有空格，服务端按原文字符串校验）
  */
-export function marvisExt(acct) {
-  // qimei36 要求与设备一致：拿不到真值就整条字段不发，不要用占位值代替。
-  const qimei = qimei36()
+export function marvisExt(acct, opts = {}) {
+  const qimei = String(opts.qimei36 ?? qimei36() ?? "")
   return JSON.stringify({
     ...(qimei ? { qimei36: qimei } : {}),
     osVersion: "Windows-10-10.0.26200",
     guid: acct.guid ?? "",
-    uskey: uskeyOf(BUSINESS_ID),
-    nonce: randomUUID(),
-    reqScene: 1,
+    uskey: opts.uskey ?? uskeyOf(BUSINESS_ID),
+    nonce: String(opts.nonce ?? randomUUID()),
+    reqScene: CHAT_REQ_SCENE,
     taskType: "user",
-    clientVersion: acct.clientVersion ?? "1.60.3300.765",
+    clientVersion: acct.clientVersion ?? CHAT_CLIENT_VERSION,
+    clientPlatform: CHAT_CLIENT_PLATFORM,
+    clientPlatformVersion: CHAT_PLATFORM_VERSION,
     isIoa: false,
   })
 }
@@ -43,12 +55,18 @@ export function marvisExt(acct) {
 /**
  * 模型网关的完整请求头。
  *
+ * 字段名与字段顺序对齐 Marvis 1.60.3111 Mac 安装包 `MarvisHost` 里观察到的集合：
+ *   Ual-Access-Openid / Access-Token / Login-Type / Login-Appid / Requestid / MarvisExt
+ *   Marvis-Scene / AgentTag / Conversation-ID / Response-ID / Gateway-Version / Nonce
+ *
  * @param {{ openid: string, accessToken: string, guid: string, loginType?: string }} acct
- * @param {{ scene?: string, agentTag?: string, conversationId?: string, responseId?: string }} [opts]
+ * @param {{ scene?: string, agentTag?: string, conversationId?: string, responseId?: string,
+ *           nonce?: string, ext?: string }} [opts]
  * @returns {Record<string, string>}
  */
 export function llmHeaders(acct, opts = {}) {
-  const ext = marvisExt(acct)
+  const nonce = String(opts.nonce ?? randomUUID())
+  const responseId = String(opts.responseId ?? randomUUID())
   return {
     Accept: "application/json",
     "Content-Type": "application/json",
@@ -64,15 +82,19 @@ export function llmHeaders(acct, opts = {}) {
     Authorization: "Bearer placeholder",
     "Ual-Access-Openid": acct.openid,
     "Ual-Access-Access-Token": acct.accessToken,
-    "Ual-Access-Login-Type": acct.loginType ?? "1",
+    "Ual-Access-Login-Type": CHAT_LOGIN_TYPE,
+    "Ual-Access-Login-Appid": process.env.MARVIS_LOGIN_APPID ?? "",
     "Ual-Access-Guid": acct.guid ?? "",
-    "Marvis-AgentTag": opts.agentTag ?? "auto_discovery",
+    "Ual-Access-Requestid": responseId,
+    "Marvis-AgentTag": opts.agentTag ?? CHAT_AGENT_TAG,
     "Marvis-Conversation-ID": opts.conversationId ?? "",
-    "Marvis-Response-ID": opts.responseId ?? "",
-    "Marvis-Scene": opts.scene ?? "preload_summary",
+    "Marvis-Response-ID": responseId,
+    "Marvis-Scene": opts.scene ?? CHAT_SCENE,
+    "Marvis-Nonce": nonce,
+    "Marvis-Gateway-Version": process.env.MARVIS_GATEWAY_VERSION ?? "",
     "Marvis-Protocol-Version": "1000",
     "X-Device-GUID": acct.guid ?? "",
-    "Ual-Access-MarvisExt": ext,
+    "Ual-Access-MarvisExt": opts.ext ?? marvisExt(acct, { nonce }),
   }
 }
 
@@ -135,10 +157,10 @@ export const CHAT_URL = `${BASE}/v1/chat/completions`
  */
 export function llmHeadersSigned(acct, ctx = {}) {
   const openid = String(acct.openid ?? "")
-  const agentTag = String(ctx.agentTag ?? "auto_discovery")
+  const agentTag = String(ctx.agentTag ?? CHAT_AGENT_TAG)
   const conversationId = String(ctx.conversationId ?? "")
   const responseId = String(ctx.responseId ?? "")
-  const scene = String(ctx.scene ?? "preload_summary")
+  const scene = String(ctx.scene ?? CHAT_SCENE)
   const model = String(ctx.model ?? "")
   const nonce = String(ctx.nonce ?? randomUUID())
   if (!model) throw new Error("签名需要请求体里的 model")
@@ -157,25 +179,16 @@ export function llmHeadersSigned(acct, ctx = {}) {
     "originOpenID=" + openid,
   ].join("&")
   const uskey = mintUskey({ qimei36: qimei, busInfo, dev18 })
+  const ext = marvisExt(acct, { nonce, qimei36: qimei, uskey })
 
-  const base = llmHeaders(acct, { scene, agentTag, conversationId, responseId })
-  // 覆盖成与签名完全一致的一组值（llmHeaders 内部自己生成的字段不能留）
   return {
-    ...base,
+    ...llmHeaders(acct, { scene, agentTag, conversationId, responseId, nonce, ext }),
     "Marvis-AgentTag": agentTag,
     "Marvis-Conversation-ID": conversationId,
     "Marvis-Response-ID": responseId,
     "Marvis-Scene": scene,
-    "Ual-Access-MarvisExt": JSON.stringify({
-      qimei36: qimei,
-      osVersion: "Windows-10-10.0.26200",
-      guid: acct.guid ?? "",
-      uskey,
-      nonce,
-      reqScene: 1,
-      taskType: "user",
-      clientVersion: acct.clientVersion ?? "1.60.3300.765",
-      isIoa: false,
-    }),
+    "Marvis-Nonce": nonce,
+    "Ual-Access-Requestid": responseId,
+    "Ual-Access-MarvisExt": ext,
   }
 }

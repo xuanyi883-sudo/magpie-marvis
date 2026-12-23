@@ -15,6 +15,7 @@ import { BASE_V1, DEFAULT_MODEL, DISPLAY_BY_SLOT, PROVIDER, canonicalModelId, is
 import { llmHeaders, llmHeadersSigned } from "../marvis/protocol.mjs"
 import { normalizeTools } from "../marvis/tool-schema.mjs"
 import { InvalidImageError, normalizeMessages } from "../marvis/images.mjs"
+import { cooldownRemainingMs, recordRiskBlock, clearRiskCooldown } from "../marvis/cooldown.mjs"
 
 /**
  * 上游说「模型不行」的信号 —— 只收**模型级**的，映射成 404（搁置这个模型，不打死账号）。
@@ -104,18 +105,23 @@ const FALLBACK_FIRST_LINE = "You are Marvis, Tencent's AI assistant."
  * @returns {{ mode: "off" | "blocked" | "always", text: string }}
  */
 /**
- * 真设备指纹（可选）：从本机配置文件读 36 位 qimei36。
- * 没有时用按账号派生的合成值（结构合法，但不是真机指纹）。
- * 配置文件不放进仓库，也不记录账号标识。
+ * 上游门禁只认真指纹，合成值只会换来 4100404。
+ * HOLD: 规则来自 README、CHANGELOG 与提交 b7555e7 的本地实测记录。
+ * 检查出处：本仓库 README「设备指纹」、CHANGELOG 0.2.58、git show b7555e7。
  */
 function qimei36Option() {
+  const hint = "请在 ~/.config/magpie-trae/marvis-qimei.json 写入 36 位十六进制 qimei36"
+  const file = (process.env.HOME ?? "") + '/.config/magpie-trae/marvis-qimei.json'
+  if (!process.env.HOME || !existsSync(file)) throw new Error(`缺少 Marvis 设备指纹配置。${hint}`)
+  let raw
   try {
-    const file = process.env.HOME + '/.config/magpie-trae/marvis-qimei.json'
-    if (!existsSync(file)) return ""
-    const raw = JSON.parse(readFileSync(file, "utf8"))
-    const v = String(raw?.qimei36 ?? "").trim().toLowerCase()
-    return /^[0-9a-f]{36}$/.test(v) ? v : ""
-  } catch { return "" }
+    raw = JSON.parse(readFileSync(file, "utf8"))
+  } catch {
+    throw new Error(`Marvis 设备指纹配置不是合法 JSON。${hint}`)
+  }
+  const v = String(raw?.qimei36 ?? "").trim().toLowerCase()
+  if (!/^[0-9a-f]{36}$/.test(v)) throw new Error(`Marvis 设备指纹配置格式不对。${hint}`)
+  return v
 }
 
 function firstLineOption(input, options) {
@@ -388,6 +394,17 @@ export function loaderHook(input, options = {}) {
           return fetch(target, init)
         }
 
+        // 设备级风控冷却：命中后本地直接拒绝，不再让宿主跨账号重试放大。
+        const remaining = cooldownRemainingMs(creds.guid, creds.openid)
+        if (remaining > 0) {
+          const waitMin = Math.ceil(remaining / 60_000)
+          return errorResponse(
+            403,
+            "risk_blocked",
+            `上游风控拦截（4100404）后已暂停请求，约 ${waitMin} 分钟后再试；本次没有发往上游，也不会自动重试。`,
+          )
+        }
+
         /**
          * 发一次上游请求。**每次都重新签 uskey** —— 它是一次性的：
          * 403 兜底重试若复用上一次的 uskey，会直接撞风控（`risk_blocked`），
@@ -403,13 +420,13 @@ export function loaderHook(input, options = {}) {
               model = String(parsed?.model ?? "")
             } catch { /* 非 JSON 交给签名函数报错，不退回随机 uskey */ }
             headers = llmHeadersSigned(creds, {
-              scene: "preload_summary",
-              agentTag: "auto_discovery",
+              scene: "agent_chat",
+              agentTag: "main",
               conversationId: randomUUID(),
               responseId: randomUUID(),
               model,
               nonce: randomUUID(),
-              qimei36: qimei36Option() || undefined,
+              qimei36: qimei36Option(),
             })
           } catch (err) {
             throw new HeaderUnavailable(err?.message ?? String(err))
@@ -555,7 +572,10 @@ export function loaderHook(input, options = {}) {
           return errorResponse(503, "upstream_unreachable", `连不上 Marvis 网关：${err?.message ?? err}`)
         }
 
-        if (response.ok) return normalizeStreaming(response)
+        if (response.ok) {
+          clearRiskCooldown(creds.guid, creds.openid)
+          return normalizeStreaming(response)
+        }
 
         // —— 错误分流：只读 **错误** 的 body（成功响应绝不读，见文件头 ⚠）——
         let text = ""
@@ -571,13 +591,16 @@ export function loaderHook(input, options = {}) {
           })
         }
         if (RISK_BLOCK.test(text)) {
-          // 风控可重试：换新 uskey 就能过，交给宿主重试
+          // 上游明确风控：记录设备级冷却，本地 403 fail-fast，避免宿主跨账号重试放大。
+          const { remainingMs, persisted } = recordRiskBlock(creds.guid, creds.openid)
+          const waitMin = Math.ceil(remainingMs / 60_000)
           return errorResponse(
-            503,
+            403,
             "risk_blocked",
-            "上游风控拦截：这是 Marvis 按**设备指纹 / 出口**判的风控（不是登录失效、也不是密钥错）。"
-              + "偶发一次通常是 uskey 用完了，宿主重试一次就过；**如果连续每次都是这句**，说明这台机器/这个出口被盯上了 ——"
-              + "停几分钟、别并发打，或换个网络出口（换账号没用：实测同一设备的 4 个账号一起被拦）。"
+            "上游风控拦截（4100404）：这是 Marvis 按设备指纹 / 出口判的风控，"
+              + "不是登录失效，也不是密钥错。换账号或立刻重试不会解决。"
+              + `插件已暂停请求约 ${waitMin} 分钟，期间不会重试。`
+              + (persisted ? "" : "（暂停状态未能写入临时目录，下一次请求不会自动拦截）")
               + `原始返回：${text.slice(0, 300)}`,
           )
         }

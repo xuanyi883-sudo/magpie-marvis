@@ -260,17 +260,20 @@ test("发给上游的 UA 必须是 Marvis agent 自己的那个（三形状都�
   }
 })
 
-test("4100404 风控 → 503 risk_blocked，文案要说清「换账号没用、可能是设备/出口」", async () => {
+test("4100404 风控 → 403 risk_blocked，设备级冷却禁止宿主重试放大", async () => {
+  process.env.MARVIS_COOLDOWN_DISABLE = "1"
   const s = stubFetch(() => upstreamError(403, { code: 4100404, msg: "客户端通用错误:请求被风控拦截" }))
   try {
     const req = requestFor("deepseek-v4-1-flash-261017")
     const res = await (await loaderOf()).fetch(req.url, req.init)
-    assert.equal(res.status, 503, "风控是可重试语义，交给宿主重试")
+    assert.equal(res.status, 403, "风控必须 fail-fast，不交给宿主重试")
+    assert.equal(s.calls.length, 1, "一次上游拒绝就是一次，不能放大")
     const out = await res.json()
     assert.equal(out.error.code, "risk_blocked")
     assert.match(out.error.message, /设备指纹|出口/, "要说清是按设备/出口判的")
-    assert.match(out.error.message, /换账号没用/, "否则用户只会不停地换号")
+    assert.match(out.error.message, /换账号|重试/, "要说明换号和重试都没用")
   } finally {
+    delete process.env.MARVIS_COOLDOWN_DISABLE
     s.restore()
   }
 })
