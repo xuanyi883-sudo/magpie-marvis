@@ -3,7 +3,7 @@
 // ⚠ 需要有效的 Marvis 登录态，从环境变量读 —— **绝不硬编码凭据**。
 //
 // 跑法：
-//   MARVIS_TOKEN=mv_xxx MARVIS_OPENID=xxx MARVIS_GUID=xxx node tests/e2e-live.mjs
+//   MARVIS_TOKEN=mv_xxx MARVIS_OPENID=xxx MARVIS_GUID=xxx node --test tests/e2e-live.test.mjs
 //
 // 没设环境变量时**跳过**（CI 里跑不了真网关，跳过比失败正确）。
 // 每次请求本地现签一个 uskey，不花钱、不扣额度。

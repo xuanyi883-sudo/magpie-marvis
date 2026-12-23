@@ -10,7 +10,7 @@
 //
 // 用法：
 //   node scripts/probe-served-model.mjs                       # 全部账号 × 两个槽位
-//   node scripts/probe-served-model.mjs --slots main-auto     # 只测某个槽位
+//   node scripts/probe-served-model.mjs --slots deepseek-v4-pro-official   # 只测某个槽位
 //   node scripts/probe-served-model.mjs --json                # 机器可读
 //
 // 退出码：0 = 全部一致；2 = 有账号被路由到别的快照；1 = 没有可用账号 / 读不到配置
@@ -41,7 +41,7 @@ function qimei36Option() {
   return v
 }
 
-const DEFAULT_SLOTS = ["main-auto", "deepseek-v4-pro-external"]
+const DEFAULT_SLOTS = ["deepseek-v4.1-flash-official", "deepseek-v4-pro-official"]
 const TIMEOUT_MS = 60_000
 
 function parseArgs(argv) {
@@ -52,7 +52,7 @@ function parseArgs(argv) {
     else if (a === "--slots") out.slots = String(argv[++i] ?? "").split(",").map((s) => s.trim()).filter(Boolean)
     else if (a.startsWith("--slots=")) out.slots = a.slice(8).split(",").map((s) => s.trim()).filter(Boolean)
     else if (a === "-h" || a === "--help") {
-      console.log("用法: node scripts/probe-served-model.mjs [--slots main-auto,deepseek-v4-pro-external] [--json]")
+      console.log("用法: node scripts/probe-served-model.mjs [--slots deepseek-v4.1-flash-official,deepseek-v4-pro-official] [--json]")
       process.exit(0)
     }
   }

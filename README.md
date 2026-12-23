@@ -1,8 +1,8 @@
 # 腾讯 Marvis for magpie
 
-把腾讯 Marvis 的模型接进 [magpie](https://usemagpie.ai) 的非官方供应商插件。不用 API key，用 QQ 或微信登录；支持流式 SSE、`reasoning_content` 和完整 function calling。
+把腾讯 Marvis 的模型接进 [magpie](https://usemagpie.ai) 的非官方供应商插件。不用 API key，用 QQ 或微信登录。
 
-本仓库基于 [MYCF711/magpie-marvis](https://github.com/MYCF711/magpie-marvis)。上游已停更，本仓库继续跟进并修复 4100404。Marvis 是腾讯的产品，本插件与腾讯无关。
+本仓库基于 [MYCF711/magpie-marvis](https://github.com/MYCF711/magpie-marvis)，上游已停更。Marvis 是腾讯的产品，本插件与腾讯无关。
 
 ## 安装
 
@@ -14,55 +14,63 @@ magpie plugin add github:xuanyi883-sudo/magpie-marvis
 
 ## 登录
 
-- **QQ 登录** / **微信登录**：打开隔离浏览器窗口，授权完自动关闭。
-- **从本机 Marvis 导入**（Windows）：要求 Marvis 客户端正在运行且已登录。
-- **QQ / 微信登录（粘贴回调地址）**：用于没有浏览器或显示器的环境。在别的机器打开授权页，登录完把地址栏里 `…marvis_oauth?...` 整条粘回 magpie。
+| 方式 | 说明 |
+| --- | --- |
+| QQ 登录 / 微信登录 | 打开一个独立的浏览器窗口，授权完窗口自己关掉 |
+| 从本机 Marvis 导入 | 需要本机装着并登录了 Marvis 客户端。**Windows 专属** |
+| QQ / 微信登录（粘贴回调地址） | 给没有浏览器的机器用。在别处登录后，把地址栏里 `…marvis_oauth?login_type=QC&code=…` 整条粘回来 |
+
+每个账号会分到一个独立的设备 guid，所以多个号能并存。**guid 换掉就会掉登录态**。
 
 ## 设备指纹
 
-必需。上游 2026-11-18 起要求 uskey 每次请求现签并携带真 qimei36，随机串一律返回 4100404。uskey 由插件现签，你只需提供一枚真 qimei36，二选一。
+必需。上游从 2026-11-18 起要求 uskey 每次请求现签，并带上这台机器自己的真 qimei36。随机串或合成值一律返回 `4100404`。
 
-**原生 Beacon**：`native/` 下有对应平台的二进制时，插件直接用官方 SDK 现签并读取本机真 qimei36。macOS 需要 `beacon_napi.node` 和 `BeaconAPI_Base.framework`；Windows 需要 `beacon_napi.node`、`qimei.dll`、`beacon_sdk.dll`、`beacon_wrapper.dll` 四个文件。二进制不随本仓库分发：macOS 可运行 `sh scripts/install-native.sh`，从已安装的官方 Marvis 客户端复制并写入配置，跑一次后官方客户端可卸载；Windows 自行放置。
+### 办法一：原生 Beacon（推荐，macOS）
 
-### 以后怎么更新
-
-指纹不是我们算的，是官方 Beacon SDK 算的。所以适配更新的唯一动作是：**从新版本官方客户端把这套文件搬过来**。
-
-三个来源，缺一不可（同一个客户端版本里的配套文件，混用会出错）：
-
-| 官方来源 | 搬到插件哪 | 是什么 |
-|---|---|---|
-| `Marvis.app/Contents/Resources/.env` | `native/keys.json` 的 `appKey` | `MARVIS_QIMEI_APPKEY`，签名字段的 appKey |
-| `Marvis.app/Contents/Resources/build.json` | `native/keys.json` 的 `clientVersion` / `platformVersion` | 应用版本号，签名里带上 |
-| `Marvis.app/Contents/Resources/native/beacon/beacon_napi.node` + `Marvis.app/Contents/Resources/../../services/BeaconAPI_Base.framework` | `native/` 下 | Beacon SDK 本体，用它现签 uskey 和真 qimei36 |
-
-macOS 一条命令搞定：
+装过官方 Marvis 客户端的话，跑一次：
 
 ```sh
 sh scripts/install-native.sh
 ```
 
-脚本会读上面三处、覆盖 `native/`、并把本机真 qimei36 写进配置。跑完官方客户端可以卸载。
+它会读官方安装包的三个地方，把配套文件搬进插件 `native/`，并把这台机器的真 qimei36 写进配置：
 
-`src/marvis/protocol.mjs` 与 `src/marvis/fingerprint.mjs` 优先读 `native/keys.json`，没有该文件才退回内置默认值。所以官方客户端升级后**不必改代码**，重跑一次脚本即可。
+| 官方来源 | 搬到插件哪 | 是什么 |
+| --- | --- | --- |
+| `Marvis.app/Contents/Resources/.env` | `native/keys.json` 的 `appKey` | `MARVIS_QIMEI_APPKEY` |
+| `Marvis.app/Contents/Resources/build.json` | `native/keys.json` 的 `clientVersion` / `platformVersion` | 应用版本号 |
+| `Marvis.app/Contents/Resources/native/beacon/beacon_napi.node` + `~/Library/Application Support/com.tencent.mac.marvis/services/BeaconAPI_Base.framework` | `native/` 下 | Beacon SDK 本体 |
 
-两个前提说清楚：
-- 这三个文件是腾讯的私有二进制，不随本仓库分发，得自己从装好的官方客户端取。
-- 如果官方改了协议（新增字段、改 appKey 口径），光搬文件不够，那时才需要改 `src/marvis/protocol.mjs`；判断依据是上游开始回 4100404 且 `native/` 已是最新版。
+跑完官方客户端可以卸载，插件之后不再需要它。
 
-Windows 平台没有官方客户端安装脚本，把对应的四个文件（`beacon_napi.node`、`qimei.dll`、`beacon_sdk.dll`、`beacon_wrapper.dll`）自行放进 `native/`，并手写 `native/keys.json`。
+**官方客户端升级后，重跑一次这个脚本就行。** `src/marvis/protocol.mjs` 和 `src/marvis/fingerprint.mjs` 优先读 `native/keys.json`，脚本读不到时才退回内置默认值。三个文件是一套，别只换一半。
 
-**配置文件**：没有原生 Beacon 时用，不需要安装 Marvis 客户端，也不需要任何 Windows DLL。用 [Marvis-proxy-public](https://github.com/yy158358/Marvis-proxy-public) 仓库里的 `python3 tools/qimei36_gen.py` 申请一枚 36 位十六进制指纹，写到 `~/.config/magpie-trae/marvis-qimei.json`：
+### 办法二：配置文件
+
+没有原生 Beacon 时用，不需要装官方客户端，也不需要任何 DLL。用 [Marvis-proxy-public](https://github.com/yy158358/Marvis-proxy-public) 仓库里的脚本申请一枚 36 位十六进制指纹：
+
+```sh
+python3 tools/qimei36_gen.py
+```
+
+写到 `~/.config/magpie-trae/marvis-qimei.json`：
 
 ```json
 { "qimei36": "36 位十六进制指纹" }
 ```
 
-不要提交这个文件；一枚指纹只给一台机器用，多处同时使用会被上游一起拒绝。没有原生 Beacon 又不配这个文件、或者格式不对，插件会在本地报错，不会拿合成值发请求。
+不要提交这个文件。一枚指纹只给一台机器用，多处同时使用会被上游一起拒绝。
+
+配置文件缺失或格式不对时，插件在本地报错，不会拿合成值去发请求。
+
+### Windows
+
+Windows 没有官方安装脚本。自行把 `beacon_napi.node`、`qimei.dll`、`beacon_sdk.dll`、`beacon_wrapper.dll` 四个文件放进 `native/`，并手写 `native/keys.json`（`appKey` 用 `0WIN06Y06DKV1IUQ`）。凑不齐就退回配置文件那条路。
 
 ## 模型
 
-2026-12-23 实测能用的 8 个槽位（官方客户端用量表 + 直连上游两个账号确认）：
+2026-12-23 实测能用的 8 个（官方客户端用量表 + 直连上游两个账号确认）：
 
 | 显示名 | 实际模型 | 能力 |
 | --- | --- | --- |
@@ -73,45 +81,61 @@ Windows 平台没有官方客户端安装脚本，把对应的四个文件（`be
 | deepseek-v4-flash-volcengine | DeepSeek V4 Flash 火山引擎版 | 思考、工具 |
 | hy4 | 混元 Hy4 | 思考、工具、看图 |
 | hy4-flash | 混元 Hy4 Flash | 思考、工具、看图 |
-| HY-Vision-2.0-instruct | HY-Vision 2.0 | 看图、OCR，不生图 |
+| HY-Vision-2.0-instruct | HY-Vision 2.0 | 看图、OCR，上下文 32,000，不生图 |
 
-`hy4` 和 `hy4-flash` 是腾讯自己的模型。HY-Vision 是视觉理解模型，不支持工具调用，上下文 32,000。
+`hy4` 和 `hy4-flash` 是腾讯自己的模型。
 
-auto 家族（`main-auto`、`app-auto`、`file-auto` 等）按账号改路由、落点会漂，因此不在列表里。旧路由里写着的这些名字会自动改指向上表对应的模型，升级后不用手动改。
+auto 家族（`main-auto`、`app-auto`、`file-auto` 等）按账号改路由、落点会漂，所以不在列表里。旧路由里写着的这些名字会自动改指向上表对应的模型，升级后不用手动改。
 
-Claude 与 GPT 那几个槽位已从代码里彻底移除：实测免费账号一律返回 4130001「无效模型id」，Marvis 本身没有付费套餐。
+Claude 和 GPT 那几个槽位已经从代码里删干净了：实测免费账号一律返回 `4130001 无效模型id`，Marvis 本身没有付费套餐。
+
+这份清单是实测结果，不是上游的完整注册表 —— 上游的注册表是加密下发的，读不到。上游上新模型后要重测。
 
 ## 计费
 
 免费个人账号每天 1000 万计费 token，缓存读取免费，输入和输出各打五折，实际可用约 2000 万到 5000 万 token。
 
-计费公式：`计费 token = 缓存读取 × 0 +（输入 + 输出）× 0.5`。一次 10,000 token 的对话，缓存命中 6,000，实际扣 2,000 计费 token。
+计费公式：`计费 token = 缓存读取 × 0 +（输入 + 输出）× 0.5`。一次 10,000 token 的对话，缓存命中 6,000，实际只扣 2,000。
 
-额度耗尽后上游返回 403，magpie 按路由策略切到别的账号。
+额度用完后上游返回 403，magpie 按路由策略切到别的账号。
 
 ## 首行改写
 
-上游有时拦截 system 提示词第一行。供应商卡片上有两个开关：被上游拒绝时改写首行（默认开，403 时换成你写的句子重试一次）、每个请求都改写首行（默认关，打开前会确认）。替换文本写在 magpie 的插件选项里：
+上游有时会拦 system 提示词的第一行。供应商卡片上有两个开关：
+
+- 被上游拒绝时改写首行（默认开）：403 时换成你写的那句重试一次
+- 每个请求都改写首行（默认关，打开前会确认）
+
+替换文本写在 magpie 的插件选项里：
 
 ```json
 { "提示词首行替换": "You are Marvis, Tencent's AI assistant." }
 ```
 
-只替换 system 消息的第一行，第二行起原样；不要写任何 agent 产品名，那正是上游拦的东西。开关点一下立刻生效，不用重启。
+只换 system 消息的第一行，第二行起原样。别写任何 agent 产品名，那正是上游拦的东西。开关点一下立刻生效，不用重启。
+
+## 风控
+
+上游返回 `4100404` 表示按设备指纹或出口拦了。插件会记一次设备级暂停（首次 10 分钟，之后按 10 / 20 / 40 / 80 / 120 分钟退避），暂停期内所有账号的请求都在本地拒绝，不再出网。
+
+所以看到这条提示时别连发重试 —— 一次拒绝被放大成十几次，只会让冷却更长。等提示里的时间到了再试。
 
 ## 已知边界
 
-- 非官方插件，Marvis 随时可能改协议。
-- 登录态约 30 天，插件串行刷新 token；在 Marvis 客户端同时登录同一账号，两边会互相打掉登录态。
-- 真 qimei36 是上游门禁，必须自行提供（原生 Beacon 或配置文件）。
+- 非官方插件。Marvis 随时可能改协议。
+- 登录态约 30 天，插件串行刷新 token。在 Marvis 客户端同时登录同一个号，两边会互相打掉登录态。
+- 真 qimei36 必须自己提供：原生 Beacon 或配置文件，二选一。
+- 上游的模型注册表加密下发，插件里的清单靠实测维护，会滞后。
 
 ## 开发
 
 ```bash
-node scripts/check.mjs               # 合规检查（= npm run check）
-node --test                          # 语义测试
-node tests/e2e-live.mjs              # 真实网关端到端，需要有效登录态
+npm test                              # 语义测试
+npm run check                         # 合规检查
+npm run maintenance                  # 发布前检查（版本、tag、CHANGELOG）
+node --test tests/e2e-live.test.mjs   # 真实网关端到端，需要有效登录态
 node scripts/probe-served-model.mjs  # 查账号实际被路由到哪个模型，退出码 2 = 有账号被降级
+node scripts/probe-vision.mjs        # 查模型「说自己能收图」是不是真的
 ```
 
 ## 许可
