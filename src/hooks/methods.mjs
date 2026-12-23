@@ -1,13 +1,12 @@
-// ② auth.methods —— 两条登录路
+// ② auth.methods —— 两条登录路（QQ / 微信）
 //
-//   A. QQ / 微信 授权：自己起一个**隔离浏览器**（一次性 profile、伪装客户端 UA、
+//   A. QQ 授权：自己起一个**隔离浏览器**（一次性 profile、伪装客户端 UA、
 //      抹掉 navigator.webdriver），用户在窗口里授权，插件在 CDP 的**请求阶段**拦下回调，
 //      再带本机 guid 把 code 换一次。
 //      → `{ url, opened: true, method: "auto", callback }`
 //        `opened: true` 让 magpie **不要**再开系统默认浏览器（否则弹两个窗口）。
 //
-//   B. 从本机 Marvis 导入：装了客户端且登录过的人，直接读进程内存里的登录态。
-//      → 同样 `opened: true` + `method: "auto"`，整个登录就是「点一下 → 读内存 → 成功」。
+//   B. 微信授权：同上，只是换成微信扫码页。
 //
 // ⚠ `authorize()` 必须**立刻**返回 —— 真正等用户的是 `callback()`。
 //   在这里 await 登录会和 magpie 双向死锁（HOOKS §四·陷阱1）。
@@ -28,7 +27,6 @@ import { authorizeUrl, parseCallback, deviceGuid } from "../marvis/login.mjs"
 import { createDeviceRegistry, newDeviceGuid, stateOfUrl } from "../marvis/device.mjs"
 import { openIsolatedLogin, findBrowser } from "../marvis/browser.mjs"
 import { resolveAccount } from "../account-name.mjs"
-import { importFromDesktop, desktopAvailable } from "../marvis/desktop.mjs"
 import { fetchUserProfile, accountLabel } from "../marvis/profile.mjs"
 
 /**
@@ -52,7 +50,7 @@ const CALLBACK_PATTERN = "*marvis_oauth*"
 /** `-109` 的可执行提示：参数检查没通过，最常见是缺 guid */
 const PARAM_HINT =
   "  [提示] 服务端参数检查未通过（最常见是缺设备 guid）。这不是 code 过期，" +
-  "请把这条提示反馈给插件作者；也可以改用「从本机 Marvis 导入」——装了客户端并在里面登录过就能一键导入。"
+  "请把这条提示反馈给插件作者；也可以换个 Chromium 内核浏览器（Chrome / Edge / 360 / QQ 浏览器都行）再试。"
 
 /** 拦截没生效（浏览器自己把回调请求发了出去）时的追加提示 */
 const NOT_INTERCEPTED_HINT =
@@ -133,7 +131,7 @@ function oauthLogin(loginType, label, instructions) {  return {
           if (!browser) {
             throw new Error(
               "没有找到可用的 Chromium 内核浏览器（Chrome / Edge / 360 / QQ 浏览器都行）。" +
-                "请装一个，或改用「从本机 Marvis 导入」。",
+                "请装一个 Chromium 内核浏览器（Chrome / Edge / 360 / QQ 浏览器都行）再试。",
             )
           }
 
@@ -153,7 +151,7 @@ function oauthLogin(loginType, label, instructions) {  return {
           if (!virtualGuid) {
             throw new Error(
               "登录流程已失效（找不到这次登录的设备标识）。请重新点一次登录，" +
-                "或改用「从本机 Marvis 导入」。",
+                "或换一个 Chromium 内核浏览器再试。",
             )
           }
 
@@ -192,28 +190,6 @@ export function methods() {
         "2) 用微信扫码并确认\n" +
         "3) 授权完成后窗口会自己关掉，回到 magpie 即可",
     ),
-    {
-      type: "oauth",
-      label: "从本机 Marvis 导入（需已安装并登录）",
-      async authorize() {
-        const ok = await desktopAvailable()
-        return {
-          // ⚠ 必须 opened: true + method: "auto"，否则 magpie 会去开这个 url
-          //   （之前给 about:blank 弹了一次「没有可打开此链接的应用」）
-          url: "",
-          opened: true,
-          method: "auto",
-          instructions: ok
-            ? "已检测到本机 Marvis 客户端，正在读取登录态…"
-            : "本机没找到运行中的 Marvis 客户端。请先打开 Marvis 并登录，或改用 QQ / 微信 登录。",
-          async callback() {
-            const acct = await importFromDesktop()
-            const loginType = acct.loginType === "2" ? "WX" : "QC"
-            return authOf(await withProfile(acct, loginType))
-          },
-        }
-      },
-    },
   ]
 }
 

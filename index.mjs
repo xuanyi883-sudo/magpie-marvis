@@ -3,7 +3,7 @@
 // 这个文件只做**装配**：钩子实现全在 src/ 里。改哪一块就去看哪个文件。
 //
 //   ① config          src/hooks/config.mjs        声明 provider + 静态模型表
-//   ② auth.methods    src/hooks/methods.mjs       QQ / 微信 登录 · 从本机导入
+//   ② auth.methods    src/hooks/methods.mjs       QQ / 微信 登录
 //   ③ auth.refresh    src/hooks/refresh.mjs       /v3/marvis_refresh_token（串行，成对轮换）
 //   ④ auth.loader     src/hooks/loader.mjs        换 Ual-Access-*、每请求现签 uskey、错误分流
 //   ⑤ auth.usage      src/hooks/usage.mjs         令牌钱包
