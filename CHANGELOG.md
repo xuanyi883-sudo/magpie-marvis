@@ -3,6 +3,14 @@
 > 每个版本一节，**一条一行**，说用户能感知的变化。
 > 格式与规矩见 [UPDATING.md](./UPDATING.md)。
 
+## 0.2.68 — 2026-12-24
+
+**改（仓库自带 macOS 版 Beacon SDK，装上就能算指纹）**
+
+- `native/` 下的官方 macOS 版 Beacon SDK（`beacon_napi.node`、`BeaconAPI_Base.framework`、`keys.json`）随仓库分发：macOS 用户装上插件就自动算本机真指纹，不用装官方客户端、不用跑脚本、不用手填配置
+- 实测确认：这三个文件里不含任何用户的指纹或账号信息，只是算法本体；拷到别的机器算出的是那台机器自己的指纹
+- README 按此更新：macOS 开箱即用，Windows 仍需自行取四件套或用配置文件
+
 ## 0.2.67 — 2026-12-24
 
 **改（README 说清指纹的真实来源）**
