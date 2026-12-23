@@ -10,7 +10,9 @@
 //   · 其余模型（含 TABLE 外的旧真实槽位、随手编的 ID）一律出网，由上游响应决定；
 //   · 上游 `4130001` / `无效模型id` → 模型级 404（此时 fetch 已经是 1 次：真的问过上游）；
 //   · `5104002` 是 RPC 故障，**不**做全局 404 映射；
-//   · TABLE 8 条 + 旧数字下标 0..7 不回归；`main-auto` 仍是内部槽位，显示名不变。
+//   · TABLE 8 条 + 新下标 8..15 不回归；旧下标 0..3 / 7 指向当前实测槽位。
+//   · 旧槽位名（`main-auto` / `app-auto` 等）**升级**到当前实测槽位再发给上游 ——
+//     请求体里的 model 是新槽位名，不是旧名字。
 //   · denylist 判定对首尾空白 / 大小写不敏感：`"kimi-k2.5 "` / `"Kimi-K2.5"` 这类
 //     手工配置写法同样本地 404、fetch 0（`isUnavailableModel` 先 trim + toLowerCase）。
 //
@@ -117,6 +119,14 @@ async function assertLocalModelUnavailable(res, calls) {
 
 const LEGACY_REAL_SLOTS = ["app-auto", "file-auto", "computer-auto", "browser-auto"]
 
+/** 旧真实槽位升级到的当前实测槽位 */
+const LEGACY_SLOT_TARGET = {
+  "app-auto": "deepseek-v4.1-flash-official",
+  "file-auto": "deepseek-v4.1-flash-external",
+  "computer-auto": "deepseek-v4.1-flash-external",
+  "browser-auto": "deepseek-v4.1-flash-external",
+}
+
 test("旧真实槽位 app-auto/file-auto/computer-auto/browser-auto 上游 200 → 出网 1 次、返回 200", async () => {
   for (const model of LEGACY_REAL_SLOTS) {
     const s = stubFetch(() => upstreamOk(model))
@@ -125,7 +135,12 @@ test("旧真实槽位 app-auto/file-auto/computer-auto/browser-auto 上游 200 �
       const res = await (await loaderOf()).fetch(req.url, req.init)
       assert.equal(res.status, 200, `${model} 上游 200，loader 必须透出 200`)
       assert.equal(s.calls.length, 1, `${model} 必须出网 1 次（旧实现被 allowlist 本地拦掉，fetch 0）`)
-      assert.equal(JSON.parse(s.calls[0].init.body).model, model, `${model} 是真实槽位名，原样发给上游`)
+      // 升级路径：旧名字发出去前换成当前实测在跑的槽位名
+      assert.equal(
+        JSON.parse(s.calls[0].init.body).model,
+        LEGACY_SLOT_TARGET[model],
+        `${model} 应当升级到当前实测槽位 ${LEGACY_SLOT_TARGET[model]}`,
+      )
     } finally {
       s.restore()
     }
@@ -218,20 +233,19 @@ test("上游只说「无效模型id」没有业务码时也归入 404（fetch �
 })
 
 // ─────────────────────────────────────────────────────────────
-// ④ TABLE 8 条 + 旧数字 0..7 不回归；main-auto 仍是内部槽位
+// ④ TABLE 8 条 + 新下标 8..15 + 旧下标 0..3 / 7 不回归
 // ─────────────────────────────────────────────────────────────
 
-test("TABLE 8 条槽位 / 显示名 / 旧下标 0..7 全部放行且出网", async () => {
+test("TABLE 8 条槽位 / 显示名 / 新下标 8..15 / 旧下标 0..3 与 7 全部放行且出网", async () => {
   assert.equal(Object.keys(DISPLAY_BY_SLOT).length, 8)
-  assert.equal(Object.keys(MODEL_ALIASES).length, 8)
-  assert.equal(DEFAULT_MODEL, "main-auto", "main-auto 仍是内部槽位")
-  assert.notEqual(DISPLAY_BY_SLOT["main-auto"], "main-auto", "卡片显示名仍是真实模型名")
+  assert.equal(DEFAULT_MODEL, "deepseek-v4.1-flash-official", "默认模型是实测清单第一条")
 
   const cases = []
   for (const [slot, display] of Object.entries(DISPLAY_BY_SLOT)) {
     cases.push([slot, slot], [display, slot])
   }
   for (const [index, slot] of Object.entries(MODEL_ALIASES)) {
+    // 数字键 = 旧存档里的下标；名字键 = 旧路由里写的名字 —— 都归一到当前实测槽位
     cases.push([index, slot])
   }
 

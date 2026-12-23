@@ -165,35 +165,43 @@ test("TABLE 外其他模型不本地拦截：出网 1 次，由上游 4130001 �
 // ② 合法模型仍然按原路径：显示名 / 旧下标 / 槽位名 → 槽位 → 出网
 // ─────────────────────────────────────────────────────────────
 
-test("显示名 deepseek-v4-1-flash-261017 → 归一成 main-auto 后正常出网", async () => {
+test("旧显示名 deepseek-v4-1-flash-261017 → 归一成新槽位 deepseek-v4.1-flash-official 后正常出网", async () => {
   const s = stubFetch(() => upstreamOk())
   try {
     const req = requestFor("deepseek-v4-1-flash-261017", true)
     const res = await (await loaderOf()).fetch(req.url, req.init)
     assert.equal(res.status, 200)
     assert.equal(s.calls.length, 1, "合法模型必须正常出网")
-    assert.equal(JSON.parse(s.calls[0].init.body).model, "main-auto", "上游只认槽位名")
+    assert.equal(
+      JSON.parse(s.calls[0].init.body).model,
+      "deepseek-v4.1-flash-official",
+      "旧显示名升级后指向新的实测槽位",
+    )
   } finally {
     s.restore()
   }
 })
 
-test("旧数字下标 0 → main-auto 正常出网（旧路由不作废）", async () => {
+test("旧数字下标 0 → 新槽位 deepseek-v4.1-flash-official 正常出网（旧路由自动升级）", async () => {
   const s = stubFetch(() => upstreamOk())
   try {
     const req = requestFor("0", false)
     const res = await (await loaderOf()).fetch(req.url, req.init)
     assert.equal(res.status, 200)
     assert.equal(s.calls.length, 1)
-    assert.equal(JSON.parse(s.calls[0].init.body).model, "main-auto")
+    assert.equal(
+      JSON.parse(s.calls[0].init.body).model,
+      "deepseek-v4.1-flash-official",
+      "旧下标升级后指向新的实测槽位",
+    )
   } finally {
     s.restore()
   }
 })
 
-test("内部槽位 main-auto 本身仍被接受（兼容），但显示名不是 main-auto", async () => {
-  assert.equal(DEFAULT_MODEL, "main-auto")
-  assert.notEqual(DISPLAY_BY_SLOT["main-auto"], "main-auto", "卡片显示名必须是真实模型名")
+test("旧内部槽位 main-auto 仍被接受（兼容），并自动升级到新的实测槽位", async () => {
+  assert.equal(DEFAULT_MODEL, "deepseek-v4.1-flash-official", "默认模型是实测清单第一条")
+  assert.equal(DISPLAY_BY_SLOT["main-auto"], undefined, "main-auto 已不在展示目录里")
 
   const s = stubFetch(() => upstreamOk())
   try {
@@ -201,15 +209,23 @@ test("内部槽位 main-auto 本身仍被接受（兼容），但显示名不是
     const res = await (await loaderOf()).fetch(req.url, req.init)
     assert.equal(res.status, 200)
     assert.equal(s.calls.length, 1)
-    assert.equal(JSON.parse(s.calls[0].init.body).model, "main-auto")
+    assert.equal(
+      JSON.parse(s.calls[0].init.body).model,
+      "deepseek-v4.1-flash-official",
+      "旧槽位名升级后指向新的实测槽位",
+    )
   } finally {
     s.restore()
   }
 })
 
-test("TABLE 里 8 条槽位 / 显示名 / 旧下标全部放行（当前正常的 8 个模型不许被闸掉）", async () => {
+test("目录里 8 个槽位 / 显示名 / 新下标 8..15 全部放行（实测在跑的模型不许被闸掉）", async () => {
   assert.equal(Object.keys(DISPLAY_BY_SLOT).length, 8)
-  assert.equal(Object.keys(MODEL_ALIASES).length, 8)
+  assert.equal(
+    Object.keys(MODEL_ALIASES).length,
+    27,
+    "8 个新下标 8..15 + 旧下标 0..3 与 7 + 14 个旧名字",
+  )
 
   const cases = []
   for (const [slot, display] of Object.entries(DISPLAY_BY_SLOT)) {

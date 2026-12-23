@@ -1,11 +1,14 @@
-// issue #8 回归锁：main-auto 能力声明 + 三种图片输入归一。
+// issue #8 回归锁：对外目录里的模型能力声明 + 三种图片输入归一。
 // 全部离线；远程图片与 Marvis 网关都用 stub，不需要凭据。
+//
+// ⚠ 2026-12-23：对外目录换成实测在跑的 8 个模型，`main-auto` 不再进目录；
+//   但它**仍可路由、仍能归一**（旧路由写着的槽位名照旧发上游）。
 
 import "./offline-home.mjs"
 import test from "node:test"
 import assert from "node:assert/strict"
 
-import { providerModels, staticModels } from "../src/context.mjs"
+import { providerModels, staticModels, canonicalModelId } from "../src/context.mjs"
 import { loaderHook } from "../src/hooks/loader.mjs"
 import { InvalidImageError, normalizeMessages } from "../src/marvis/images.mjs"
 
@@ -25,20 +28,33 @@ const AUTH = Object.freeze({
   },
 })
 
-test("main-auto 在 config 与 provider.models 两种形状里都声明可收图", () => {
-  const id = "deepseek-v4-1-flash-261017"
+test("对外目录里的 DeepSeek 4.1 Flash 在 config 与 provider.models 两种形状里都声明可收图", () => {
+  const id = "deepseek-v4.1-flash-official"
   const staticModel = staticModels()[id]
-  assert.equal(staticModel.apiId, "main-auto")
+  assert.equal(staticModel.apiId, "deepseek-v4.1-flash-official")
   assert.equal(staticModel.attachment, true)
   assert.deepEqual(staticModel.modalities.input, ["text", "image"])
 
   const providerModel = providerModels()[id]
-  assert.equal(providerModel.api.id, "main-auto")
+  assert.equal(providerModel.api.id, "deepseek-v4.1-flash-official")
   assert.equal(providerModel.capabilities.attachment, true)
   assert.equal(providerModel.capabilities.input.image, true)
   assert.equal(providerModel.capabilities.input.audio, false)
   assert.equal(providerModel.capabilities.input.video, false)
   assert.equal(providerModel.capabilities.input.pdf, false)
+})
+
+test("main-auto 已不在对外目录里（但仍能归一成上游槽位）", () => {
+  assert.equal(staticModels()["main-auto"], undefined, "main-auto 不再是对外目录里的模型")
+  assert.equal(providerModels()["main-auto"], undefined, "main-auto 不再是对外目录里的模型")
+  assert.equal(
+    staticModels()["deepseek-v4-1-flash-261017"],
+    undefined,
+    "main-auto 的旧显示名也不再对外",
+  )
+  // 但旧路由写着的槽位名仍要能归一成新的实测槽位（升级自动改指向）
+  assert.equal(canonicalModelId("main-auto"), "deepseek-v4.1-flash-official")
+  assert.equal(canonicalModelId("deepseek-v4-1-flash-261017"), "deepseek-v4.1-flash-official")
 })
 
 test("已是 data URI 的图片与纯文本消息保持原样", async () => {
@@ -145,7 +161,7 @@ test("loader 将远程图片归一后再发聊天请求，并移除旧 content-l
     assert.equal(calls[0].url, PUBLIC_IP_URL)
     assert.equal(calls[1].url, CHAT_URL)
     const sent = JSON.parse(calls[1].init.body)
-    assert.equal(sent.model, "main-auto")
+    assert.equal(sent.model, "deepseek-v4.1-flash-official", "main-auto 已升级到新的实测槽位")
     assert.equal(sent.messages[0].content[0].image_url.url, DATA_URI)
     assert.equal(calls[1].init.headers["content-length"], undefined)
     assert.equal(calls[1].init.headers["Content-Length"], undefined)

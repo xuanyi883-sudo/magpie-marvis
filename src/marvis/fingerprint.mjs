@@ -15,7 +15,7 @@
 
 import { randomBytes } from "node:crypto"
 import { createRequire } from "node:module"
-import { existsSync } from "node:fs"
+import { existsSync, readFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { protocolConfig } from "./protocol.mjs"
@@ -31,12 +31,29 @@ const REQUIRED_WIN = ["beacon_napi.node", "qimei.dll", "beacon_sdk.dll", "beacon
 /** macOS 只带 beacon_napi.node + Frameworks/BeaconAPI_Base.framework，符号链接由安装脚本创建 */
 const REQUIRED_MAC = ["beacon_napi.node", "Frameworks/BeaconAPI_Base.framework/Versions/A/BeaconAPI_Base"]
 
-/** 上游 appKey —— 来自官方安装包 resources/.env 的 MARVIS_QIMEI_APPKEY */
+/**
+ * Windows 原生 SDK 的 appVersion —— 沿用旧值（没有官方 Windows 安装包证据可核对）。
+ * macOS 用 native/keys.json 里同步过来的版本号：官方 Marvis 升级后重跑
+ * scripts/install-native.sh 就同步过来了，不用改代码。
+ */
 const APP_VERSION_WIN = "1.60.3300.408"
-const APP_VERSION_MAC = "1.60.3111"
 
 /** uskey 的字节长度 */
 export const USKEY_BYTES = 376
+
+/** macOS 的 appVersion —— 从 native/keys.json 读；没有就用协议层的默认版本 */
+function macAppVersion() {
+  try {
+    const file = join(NATIVE_DIR, "keys.json")
+    const parsed = JSON.parse(readFileSync(file, "utf8"))
+    if (parsed && typeof parsed.clientVersion === "string" && parsed.clientVersion.trim()) {
+      return parsed.clientVersion.trim()
+    }
+  } catch {
+    /* 没有就退回默认 */
+  }
+  return protocolConfig().clientVersion
+}
 
 /** @type {{ getUskey: Function, getQimei: Function } | null} */
 let beacon = null
@@ -54,7 +71,7 @@ function tryBeacon() {
     const required = isMac ? REQUIRED_MAC : REQUIRED_WIN
     if (!required.every((f) => existsSync(join(NATIVE_DIR, f)))) return null
     const mod = require(join(NATIVE_DIR, "beacon_napi.node"))
-    const appVersion = isMac ? APP_VERSION_MAC : APP_VERSION_WIN
+    const appVersion = isMac ? macAppVersion() : APP_VERSION_WIN
     if (mod.init({ appKey: protocolConfig().appKey, appVersion }) !== 0) return null
     beacon = mod
     return mod
