@@ -50,6 +50,10 @@ jobs:
       - name: Windows 原生指纹冒烟
         run: node --test tests/windows-native.test.mjs
 
+      - name: 诊断（打印 SDK 各步返回值）
+        if: always()
+        run: node scripts/win-native-diag.mjs
+
   action-self-test:
     # 外部用户用的就是这一个复合动作；本仓库先自己用它检查自己。
     runs-on: ubuntu-latest
