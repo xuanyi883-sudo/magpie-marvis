@@ -143,7 +143,7 @@ test("请求头形状对齐 MarvisHost 观察到的字段", async () => {
       assert.ok(h.get("Marvis-Nonce"), "Marvis-Nonce 必须有值")
       assert.equal(h.has("Ual-Access-Login-Appid"), false)
       assert.equal(h.has("Marvis-Gateway-Version"), false)
-      assert.equal(h.get("X-Stainless-OS"), "Darwin")
+      assert.equal(h.get("X-Stainless-OS"), process.platform === "darwin" ? "Darwin" : "Windows")
 
       const ext = JSON.parse(h.get("Ual-Access-MarvisExt"))
       assert.deepEqual(Object.keys(ext), [
@@ -154,24 +154,25 @@ test("请求头形状对齐 MarvisHost 观察到的字段", async () => {
       assert.equal(ext.reqScene, 0)
       assert.equal(ext.nonce, h.get("Marvis-Nonce"))
       assert.equal(ext.clientPlatform, "Windows")
-      assert.equal(ext.clientVersion, "1.60.3111")
-      assert.equal(ext.clientPlatformVersion, "1.60.3111")
+      assert.equal(ext.clientVersion, process.platform === "darwin" ? "1.60.3111" : "1.60.3800.870")
+      assert.equal(ext.clientPlatformVersion, process.platform === "darwin" ? "1.60.3111" : "1.60.3800.92")
     } finally {
       s.restore()
     }
   })
 })
 
-test("darwin 签名使用官方 Mac appKey 和版本号", () => {
+test("签名使用平台默认 appKey 和版本号", () => {
   const acct = {
     openid: "0".repeat(32), accessToken: "tok", guid: "g".repeat(32),
   }
   const qimei36 = "0123456789abcdef012345673000deadbeef"
   const h = llmHeadersSigned(acct, { model: "main-auto", nonce: "nonce-1", qimei36 })
   const ext = JSON.parse(h["Ual-Access-MarvisExt"])
-  assert.equal(ext.clientVersion, "1.60.3111")
-  assert.equal(ext.clientPlatformVersion, "1.60.3111")
-  assert.equal(tlvBusId(ext.uskey, deriveDev18(acct.openid, qimei36)), "0MAC06Y3ZMNM1MH4")
+  const mac = process.platform === "darwin"
+  assert.equal(ext.clientVersion, mac ? "1.60.3111" : "1.60.3800.870")
+  assert.equal(ext.clientPlatformVersion, mac ? "1.60.3111" : "1.60.3800.92")
+  assert.equal(tlvBusId(ext.uskey, deriveDev18(acct.openid, qimei36)), mac ? "0MAC06Y3ZMNM1MH4" : "0WIN06Y06DKV1IUQ")
 })
 
 test("连续风控只出网一次，冷却期内本地 403 不再发请求", async () => {
