@@ -375,7 +375,7 @@ export async function openIsolatedLogin({
     if (!pageWs) {
       throw new Error(
         "受控浏览器没有打开调试端口（可能是浏览器吞掉了 --remote-debugging-port，或安全软件拦截）。" +
-          "请换一个 Chromium 内核浏览器，或改用「从本机 Marvis 导入」。",
+          "请换一个 Chromium 内核浏览器（Chrome / Edge / 360 / QQ 浏览器都行）再试。",
       )
     }
 
@@ -569,7 +569,7 @@ export async function openIsolatedLogin({
           (fetchArmed
             ? ""
             : "（提示：这个浏览器不接受 CDP 请求拦截，换一个 Chromium 内核浏览器再试）") +
-          "可以重新点一次登录，或改用「从本机 Marvis 导入」。",
+          "可以重新点一次登录，或换一个 Chromium 内核浏览器再试。",
       )
     } finally {
       ws.removeEventListener("message", onMessage)

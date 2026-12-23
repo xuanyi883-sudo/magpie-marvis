@@ -17,7 +17,6 @@ magpie plugin add github:xuanyi883-sudo/magpie-marvis
 | 方式 | 说明 |
 | --- | --- |
 | QQ 登录 / 微信登录 | 打开一个独立的浏览器窗口，授权完窗口自己关掉 |
-| 从本机 Marvis 导入 | 需要本机装着并登录了 Marvis 客户端。**Windows 专属** |
 
 每个账号会分到一个独立的设备 guid，所以多个号能并存。**guid 换掉就会掉登录态**。
 
