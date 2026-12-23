@@ -69,18 +69,30 @@ appKey 和版本号可能会变。macOS 上重跑一次 `sh scripts/install-nati
 
 ## 模型
 
-2026-12-23 实测能用的 8 个（官方客户端用量表 + 直连上游两个账号确认）：
+2026-12-23 实测能用的 9 个（官方客户端用量表 + 直连上游两个账号确认）：
 
-| 显示名 | 实际模型 | 能力 |
-| --- | --- | --- |
-| deepseek-v4.1-flash-official | DeepSeek V4.1 Flash 官方版 | 思考、工具、看图 |
-| deepseek-v4.1-flash-external | DeepSeek V4.1 Flash 外部版 | 思考、工具、看图 |
-| deepseek-v4-flash-official | DeepSeek V4 Flash 官方版 | 思考、工具、看图 |
-| deepseek-v4.1-flash-external-antidowngrade | DeepSeek V4.1 Flash 外部版（防降级路由） | 思考、工具、看图，不受账号级改路由影响 |
-| deepseek-v4-flash-volcengine | DeepSeek V4 Flash 火山引擎版 | 思考、工具 |
-| hy4 | 混元 Hy4 | 思考、工具、看图 |
-| hy4-flash | 混元 Hy4 Flash | 思考、工具、看图 |
-| HY-Vision-2.0-instruct | HY-Vision 2.0 | 看图、OCR，上下文 32,000，不生图 |
+| 在 magpie 里选的名字（显示名） | 发给上游的槽位 | 是什么 | 能力 | 上下文 |
+| --- | --- | --- | --- | --- |
+| deepseek-v4.1-flash-official | 同名 | DeepSeek V4.1 Flash（默认模型） | 思考、工具、看图 | 1M |
+| deepseek-v4.1-flash-external | 同名 | DeepSeek V4.1 Flash，另一条通道 | 思考、工具、看图 | 1M |
+| deepseek-v4-flash-official | 同名 | DeepSeek V4 Flash（上一代） | 思考、工具、看图 | 1M |
+| deepseek-v4.1-flash-external-antidowngrade | deepseek-v4-pro-official | DeepSeek V4.1 Flash 外部版的固定通道（防降级） | 思考、工具、看图 | 1M |
+| deepseek-v4-flash-volcengine | 同名 | DeepSeek V4 Flash 火山引擎通道 | 思考、工具（不能看图） | 1M |
+| hy4 | 同名 | 腾讯混元 Hy4 | 思考、工具、看图 | 1M |
+| hy4-flash | 同名 | 腾讯混元 Hy4 Flash（更快） | 思考、工具、看图 | 1M |
+| HY-Vision-2.0-instruct | hunyuan-turbos-vision | 腾讯混元视觉模型 HY-Vision 2.0 | 只看图（不思考、不调工具） | 32k |
+| qwen3-vision | venus-vision-llm | 通义千问视觉模型（上游响应里叫 server:279790） | 看图、工具（不思考） | 32k |
+
+带「思考」的模型支持 low / high / max 三挡思考强度，在 magpie 的模型设置里选。
+
+### 名字里的「官方版 / 外部版 / 火山引擎」是什么意思
+
+这些词是上游槽位名自带的，Marvis 自己起的名字，不是我们加的：
+
+- **official（官方版）/ external（外部版）**：同一个 DeepSeek V4.1 Flash 的两条独立槽位（两条固定通道）。上游没公开说明两者的区别；实测两边行为一样 —— 都能看图、调工具、三挡思考强度，响应体里的 model 也还是槽位同名。选哪条都行，默认用 official。
+- **volcengine（火山引擎）**：名字里带 volcengine，指火山引擎通道。实测这条是纯文本（不能看图），支持思考、工具。
+- **antidowngrade（防降级）**：这个后缀是我们加的，上游槽位名是 `deepseek-v4-pro-official`。它固定服务 `deepseek-v4.1-flash-external`。有些账号会被服务端改路由、落到旧快照上；这个槽位是固定映射，不受影响，可以拿来兜底。
+- **HY-Vision-2.0-instruct / qwen3-vision**：视觉模型。`qwen3-vision` 这个名字是沿用社区叫法，上游响应里的模型名是 `server:279790`（模型自报 Qwen）。
 
 `hy4` 和 `hy4-flash` 是腾讯自己的模型。
 

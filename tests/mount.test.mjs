@@ -68,7 +68,7 @@ test("config() 未登录也声明了模型，且 modalities 是数组、tool_cal
     "deepseek-v4.1-flash-official",
     "config.models 必须以真实模型名为键",
   )
-  // 对外目录恰好是实测在跑的那 8 个
+  // 对外目录恰好是实测在跑的那 9 个
   assert.deepEqual(Object.keys(models).sort(), [
     "HY-Vision-2.0-instruct",
     "deepseek-v4-flash-official",
@@ -78,6 +78,7 @@ test("config() 未登录也声明了模型，且 modalities 是数组、tool_cal
     "deepseek-v4.1-flash-official",
     "hy4",
     "hy4-flash",
+    "qwen3-vision",
   ])
 
   for (const m of Object.values(models)) {

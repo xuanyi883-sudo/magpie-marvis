@@ -4,9 +4,9 @@
 // 旧路由组仍引用 marvis/0，请求体就是 model:"0"，上游 400 无效模型 id。
 // loader 必须把它归一成真正的槽位名。
 //
-// ⚠ 表在 2026-12-23 换成实测在跑的 8 条（TABLE 重排成 8 条），
+// ⚠ 表在 2026-12-23 换成实测在跑的 9 条（TABLE 重排成 9 条），
 //   所以数字别名分成两段：
-//   · "8"…"15" = 新表的位置（下标 = TABLE 位置 + 8）
+//   · "8"…"16" = 新表的位置（下标 = TABLE 位置 + 8）
 //   · "0"…"3" 与 "7" = **冻结**的旧位置含义（不跟新表顺序走）：
 //     "0" → deepseek-v4.1-flash-official、"1" → deepseek-v4-pro-official、
 //     "2" → deepseek-v4-flash-volcengine、"3" → hy4-flash、
@@ -21,18 +21,19 @@ import { readFileSync } from "node:fs"
 
 import { MODEL_ALIASES, canonicalModelId, displayModelId, DISPLAY_BY_SLOT } from "../src/context.mjs"
 
-test("数字 ID 按新表顺序映射到槽位名（下标 8..15）", () => {
+test("数字 ID 按新表顺序映射到槽位名（下标 8..16）", () => {
   assert.equal(canonicalModelId("8"), "deepseek-v4.1-flash-official")
   assert.equal(canonicalModelId("9"), "deepseek-v4.1-flash-external")
   assert.equal(canonicalModelId("11"), "deepseek-v4-pro-official")
   assert.equal(canonicalModelId("15"), "hunyuan-turbos-vision")
+  assert.equal(canonicalModelId("16"), "venus-vision-llm")
   // 真实模型名也要归一成上游槽位
   assert.equal(canonicalModelId("deepseek-v4-1-flash-261017"), "deepseek-v4.1-flash-official")
-  // 别名表的数字键 = 新表下标 8..15 + 冻结的旧下标 0..3 / 7
+  // 别名表的数字键 = 新表下标 8..16 + 冻结的旧下标 0..3 / 7
   const numericKeys = Object.keys(MODEL_ALIASES)
     .filter((k) => /^\d+$/.test(k))
     .sort((a, b) => Number(a) - Number(b))
-  assert.deepEqual(numericKeys, ["0", "1", "2", "3", "7", "8", "9", "10", "11", "12", "13", "14", "15"])
+  assert.deepEqual(numericKeys, ["0", "1", "2", "3", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16"])
 })
 
 test("旧数字下标保持冻结的旧含义，指向当前实测槽位", () => {
