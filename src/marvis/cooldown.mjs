@@ -60,10 +60,14 @@ export function recordRiskBlock(guid, qimei36, now = Date.now()) {
   const state = readState()
   const key = deviceKey(guid, qimei36)
   const prev = state[key] && typeof state[key] === "object" ? state[key] : {}
+  // `round` = 已经完整走完几轮冷却。
   const round = Number.isInteger(prev.round) && prev.round >= 0 ? prev.round : 0
   const active = Number(prev.until) > now
+  // 冷却期内的重复命中：不延长、不改轮次（并发请求撞上同一次风控不该把冷却越拖越长）。
   const nextRound = active ? round : Math.min(round + 1, BACKOFF_MS.length - 1)
-  const duration = active ? DEFAULT_COOLDOWN_MS : BACKOFF_MS[nextRound]
+  // ⚠ 时长按**当前轮次**取，不是按下一轮取 —— 否则第一次就用 BACKOFF[1]（20 分钟），
+  //   BACKOFF[0]（10 分钟）永远用不上，README 写的「首次 10 分钟」与实际不符。
+  const duration = active ? DEFAULT_COOLDOWN_MS : BACKOFF_MS[Math.min(round, BACKOFF_MS.length - 1)]
   const until = active ? Number(prev.until) : now + Math.min(duration, MAX_COOLDOWN_MS)
   state[key] = { until, round: nextRound }
   const persisted = writeState(state)
