@@ -73,6 +73,8 @@ function macAppVersion() {
 /** @type {{ getUskey: Function, getQimei: Function } | null} */
 let beacon = null
 let beaconTried = false
+/** tryBeacon 失败的原因，供 qimei36Option 报错时带上 —— 静默失败会让用户摸不着头脑 */
+let beaconFailReason = ""
 
 /**
  * 尝试加载**可选**的 Beacon SDK。失败不抛、不阻塞 —— 返回 null 即走本地生成。
@@ -81,17 +83,27 @@ let beaconTried = false
 function tryBeacon() {
   if (beaconTried) return beacon
   beaconTried = true
+  const isMac = process.platform === "darwin"
+  const dir = isMac ? NATIVE_DIR : WIN32_DIR
+  const required = isMac ? REQUIRED_MAC : REQUIRED_WIN
   try {
-    const isMac = process.platform === "darwin"
-    const dir = isMac ? NATIVE_DIR : WIN32_DIR
-    const required = isMac ? REQUIRED_MAC : REQUIRED_WIN
-    if (!required.every((f) => existsSync(join(dir, f)))) return null
+    const missing = required.filter((f) => !existsSync(join(dir, f)))
+    if (missing.length > 0) {
+      beaconFailReason = `native/ 缺文件：${missing.join("、")}`
+      return null
+    }
     const mod = require(join(dir, "beacon_napi.node"))
     const appVersion = isMac ? macAppVersion() : winAppVersion()
-    if (mod.init({ appKey: protocolConfig().appKey, appVersion }) !== 0) return null
+    const initCode = mod.init({ appKey: protocolConfig().appKey, appVersion })
+    if (initCode !== 0) {
+      beaconFailReason = `Beacon SDK init 失败（返回 ${initCode}）`
+      return null
+    }
     beacon = mod
+    beaconFailReason = ""
     return mod
-  } catch {
+  } catch (err) {
+    beaconFailReason = `加载 ${dir}/beacon_napi.node 失败：${err?.message ?? err}`
     return null
   }
 }
@@ -151,6 +163,12 @@ export function qimei36() {
 /** 当前是否在用 SDK 签指纹（诊断用） */
 export function usingNativeFingerprint() {
   return tryBeacon() !== null
+}
+
+/** tryBeacon 失败的原因；成功时为空串 */
+export function nativeFailReason() {
+  tryBeacon()
+  return beaconFailReason
 }
 
 /** 给用户看的说明 */
