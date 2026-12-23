@@ -89,45 +89,59 @@ const DEFAULT_OUTPUT = 32_000
  *   不猜、不补。`local_model` / `warmup_model` / `*placeholder` 是内部占位，不对外。
  */
 const TABLE = [
-  // ⚠ 上下文窗口：实测 main-auto 发 400,000 字符（190,511 tokens）返回 200，
-  //   已远超 config_defaults.yaml 声明的 128k —— 所以按 1M 声明（用户要求，出问题再调）。
-  // ⚠ 2026-11-06 逐槽位实测（每槽连发 5 次、5 种不同难度提示词，路由 100% 稳定）。
-  //   显示名 = **真实模型名**，槽位名写进 id —— 卡片上看到的就是实际在跑什么。
-  // ⚠ 真实模型 id 不能直接当 `model` 传（会 400 无效模型id），只能填槽位名。
+  // ⚠ 2026-12-23 实测（官方客户端用量表 + 直连上游两个账号确认）。
+  //   显示名 = 响应体里的真实模型名，槽位名写进 apiId —— 卡片上看到的就是实际在跑什么。
+  //   ⚠ 真实模型 id 不能直接当 `model` 传（会 400 无效模型id），只能填槽位名。
+  //   ⚠ 2026-11-15：显示名**必须是纯 ASCII、不能有空格与全角括号**（否则部分客户端在回复阶段卡住）。
   //
-  // 为什么不列 file-auto / computer-auto / browser-auto / app-auto：
-  //   前三个实测**全部**路由到 `deepseek-v4-1-flash-261017`，和 main-auto 一模一样，
-  //   列出来只会在列表里重复 4 条同名模型。main-auto 是主对话槽位，最稳定，留它一个。
-  //
-  // 已移除（上游 400 无效模型id / 500 / 空响应，不是我们这边的问题）：
-  //   glm-5v-turbo-thinking · claude-opus-4-6-thinking · memory-compress · profile-request-placeholder
-  //   kimi-k2.5（500 RPC）· hunyuan-2.0-instruct-20251111（空响应）· venus-vision-llm（→ default）
-
-  // ── DeepSeek ────────────────────────────────────────────────
-  ["main-auto", "deepseek-v4-1-flash-261017", 1_000_000, { reasoning: true, tools: true, vision: true, efforts: ["low", "high", "max"] }],
-  // ⚠ 2026-11-13 实测：`deepseek-v4-pro-external` 回的是 `deepseek-v4-1-flash-261017`，
-  //   不是名字暗示的 pro —— 显示名跟着实际值走，并加后缀与上面的 main-auto 区分。
-  //   留这条的理由：auto 家族（main-auto / file-auto / computer-auto / browser-auto）
-  //   在服务端是**按账号**改路由的，这条固定映射不受影响 —— 账号被改路由时它是可用的替代槽位。
-  //
-  // ⚠ 2026-11-17（issue #43）：被改路由的号会落到**某个旧快照**，而旧快照的名字**不固定** ——
-  //   已知出现过 `deepseek-v4-flash-ga-260731`（#13）与 `deepseek-v4-flash-202605`（#43）。
-  //   所以别把任何具体名字写死成「降级落点」；判定只认响应体里的 `model`，
-  //   自查用 `node scripts/probe-served-model.mjs`。
-  //
-  // ⚠ 2026-11-15：后缀**必须是纯 ASCII、不能有空格与全角括号**（此前用的是 ` (防降级)`）。
-  //   用户实测在 VS Code Copilot 里选它会在回复阶段一直卡住（DSH 下同一条正常，见 issue #15）——
-  //   模型名带空格/中文在客户端那一层会被拿去做 header 或 URL 处理，非 ASCII 会出问题。
-  ["deepseek-v4-pro-external", "deepseek-v4-1-flash-261017-antidowngrade", 1_000_000, { reasoning: true, tools: true, vision: true, efforts: ["low", "high", "max"] }],
-  ["hy3-preview-agent", "deepseek-v4-flash-ga-260731", 1_000_000, { reasoning: true, tools: true }],
-
-  // ── 其他厂商 ─────────────────────────────────────────────────
-  ["hy3-preview-agent-real", "hy3", 1_000_000, { reasoning: true, tools: true }],
-  ["claude-sonnet-4-6", "claude-sonnet-4-6", 1_000_000, { reasoning: true, tools: true, vision: true }],
-  ["claude-opus-4-6", "claude-opus-4-6", 1_000_000, { reasoning: true, tools: true, vision: true }],
-  ["gpt-5.4", "gpt-5.4-2026-03-05", 1_000_000, { reasoning: true, tools: true, vision: true }],
+  //   auto 家族（main-auto / app-auto / file-auto / computer-auto / browser-auto /
+  //   hy3-preview-agent / hy3-preview-agent-real）按账号改路由，实测落点会漂，
+  //   所以不在目录里；老路由里写着的这些名字会自动改指向下面的实测槽位，见 LEGACY_SLOTS。
+  ["deepseek-v4.1-flash-official", "deepseek-v4.1-flash-official", 1_000_000, { reasoning: true, tools: true, vision: true, efforts: ["low", "high", "max"] }],
+  ["deepseek-v4.1-flash-external", "deepseek-v4.1-flash-external", 1_000_000, { reasoning: true, tools: true, vision: true, efforts: ["low", "high", "max"] }],
+  ["deepseek-v4-flash-official", "deepseek-v4-flash-official", 1_000_000, { reasoning: true, tools: true, vision: true, efforts: ["low", "high", "max"] }],
+  // ⚠ 这一条实测服务的是 deepseek-v4.1-flash-external，与上面那条重名 ——
+  //   显示名加纯 ASCII 后缀区分（带空格或中文会让部分客户端在回复阶段卡住）。
+  ["deepseek-v4-pro-official", "deepseek-v4.1-flash-external-antidowngrade", 1_000_000, { reasoning: true, tools: true, vision: true, efforts: ["low", "high", "max"] }],
+  ["deepseek-v4-flash-volcengine", "deepseek-v4-flash-volcengine", 1_000_000, { reasoning: true, tools: true, efforts: ["low", "high", "max"] }],
+  ["hy4", "hy4", 1_000_000, { reasoning: true, tools: true, vision: true, efforts: ["low", "high", "max"] }],
+  ["hy4-flash", "hy4-flash", 1_000_000, { reasoning: true, tools: true, vision: true, efforts: ["low", "high", "max"] }],
   ["hunyuan-turbos-vision", "HY-Vision-2.0-instruct", 32_000, { vision: true }],
 ]
+
+/**
+ * 旧名字 → 现在的实测槽位。升级后老路由自动改指向，不留旧模型。
+ *
+ * ⚠ 为什么要这张表：0.2.x 的 config.models 是数组，magpie 持久化成下标 "0"…"7"，
+ *   用户的路由组里还写着 `marvis/0`、`marvis/deepseek-v4-1-flash-261017` 这些名字。
+ *   没有它们，旧名字会原样发给上游，回 `400 无效模型id`，等于升级即打断在用的路由。
+ * ⚠ 数字下标是**冻结**的旧位置含义，不跟 TABLE 顺序走 —— 旧存档里的 "0" 永远是 main-auto。
+ * ⚠ 旧下标 "4" / "5" / "6" 原本是 claude-sonnet-4-6 / claude-opus-4-6 / gpt-5.4。
+ *   这三个槽位两个免费账号实测都回 `4130001 无效模型id`，Marvis 本身没有付费套餐，
+ *   所以它们从表里删掉了，也**不做任何归一** —— 老路由写这三个名字会原样发给上游，
+ *   上游给明确报错，而不是被我们悄悄改指到某个不相关的模型。
+ */
+const LEGACY_SLOTS = Object.freeze({
+  "0": "deepseek-v4.1-flash-official",
+  "1": "deepseek-v4-pro-official",
+  "2": "deepseek-v4-flash-volcengine",
+  "3": "hy4-flash",
+  "7": "hunyuan-turbos-vision",
+  "main-auto": "deepseek-v4.1-flash-official",
+  "app-auto": "deepseek-v4.1-flash-official",
+  "file-auto": "deepseek-v4.1-flash-external",
+  "computer-auto": "deepseek-v4.1-flash-external",
+  "browser-auto": "deepseek-v4.1-flash-external",
+  "deepseek-v4-1-flash-261017": "deepseek-v4.1-flash-official",
+  "deepseek-v4-1-flash-261017-antidowngrade": "deepseek-v4-pro-official",
+  "deepseek-v4-pro-external": "deepseek-v4-pro-official",
+  "hy3-preview-agent": "deepseek-v4-flash-volcengine",
+  "hy3-preview-agent-real": "hy4-flash",
+  "hy3": "hy4-flash",
+  "deepseek-v4-flash-ga-260731": "deepseek-v4-flash-volcengine",
+  "deepseek-v4-pro-202606": "deepseek-v4-pro-official",
+  "deepseek-v4-1-flash-261017 (防降级)": "deepseek-v4-pro-official",
+})
 
 /**
  * 旧版存量的模型 ID 别名。
@@ -140,17 +154,22 @@ const TABLE = [
  * 把纯数字 ID 映射回 TABLE 顺序对应的槽位，旧路由继续可用。
  */
 /**
- * 付费套餐模型：免费个人账号实测回 4130001「无效模型id」。
- * 这些槽位保留在 TABLE 里（数字别名与老路由依赖下标），但不列入对外模型目录。
- * 有套餐的用户可以在 magpie 里自行添加对应槽位。
+ * 曾被当成「付费套餐模型」的三个槽位：claude-sonnet-4-6 / claude-opus-4-6 / gpt-5.4。
+ *
+ * ⚠ 2026-12-23 实测：两个免费账号调这三个一律回 `4130001 无效模型id` —— 不是余额问题，
+ *   是上游不认这个账号能调它们。Marvis 本身没有付费套餐，这三个名字来自老插件抄的
+ *   上游注册表，抄的时候没验证权限。
+ * ⚠ 所以它们既不在对外目录里，也不在 LEGACY_SLOTS 里：老路由写这三个名字会原样发给上游，
+ *   上游给明确报错，而不是被我们改指到某个不相关的模型。
  */
 export const PAID_SLOTS = Object.freeze(new Set([
   "claude-sonnet-4-6", "claude-opus-4-6", "gpt-5.4",
 ]))
 
-export const MODEL_ALIASES = Object.freeze(
-  Object.fromEntries(TABLE.map(([id], index) => [String(index), id])),
-)
+export const MODEL_ALIASES = Object.freeze({
+  ...Object.fromEntries(TABLE.map(([id], index) => [String(index + 8), id])),
+  ...LEGACY_SLOTS,
+})
 
 /**
  * provider 卡片里的开关（magpie 的 `auth.options`，#2038）。
@@ -258,7 +277,7 @@ export const SLOT_BY_DISPLAY = Object.freeze(
  */
 export function canonicalModelId(model) {
   const id = String(model ?? "")
-  return MODEL_ALIASES[id] ?? LEGACY_DISPLAY_ALIASES[id] ?? SLOT_BY_DISPLAY[id] ?? id
+  return MODEL_ALIASES[id] ?? LEGACY_DISPLAY_ALIASES[id] ?? LEGACY_SLOTS[id] ?? SLOT_BY_DISPLAY[id] ?? id
 }
 
 /** 已确认会持续失败、必须在本地拦截的模型 ID；其他旧槽位仍由上游判定。 */
@@ -313,7 +332,6 @@ export function staticModels() {
   /** @type {Record<string, any>} */
   const out = {}
   for (const [slot, name, context, cap] of TABLE) {
-    if (PAID_SLOTS.has(slot)) continue
     out[name] = {
       id: name,
       apiId: slot,
@@ -350,7 +368,6 @@ export function providerModels() {
   /** @type {Record<string, any>} */
   const out = {}
   for (const [slot, name, context, cap] of TABLE) {
-    if (PAID_SLOTS.has(slot)) continue
     out[name] = {
       id: name,
       name,
@@ -378,4 +395,4 @@ export function providerModels() {
 }
 
 /** 默认模型（magpie 路由的兜底） */
-export const DEFAULT_MODEL = "main-auto"
+export const DEFAULT_MODEL = "deepseek-v4.1-flash-official"

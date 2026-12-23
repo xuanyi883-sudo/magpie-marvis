@@ -111,7 +111,8 @@ const FALLBACK_FIRST_LINE = "You are Marvis, Tencent's AI assistant."
  * 检查出处：本仓库 README「设备指纹」、CHANGELOG 0.2.58、git show b7555e7。
  */
 function qimei36Option() {
-  if (process.platform === "darwin" && process.env.MARVIS_NATIVE_FINGERPRINT !== "0") {
+  // 原生 Beacon 能出真值就优先用，macOS 与 Windows 一致；没装原生库才读配置文件。
+  if (process.env.MARVIS_NATIVE_FINGERPRINT !== "0") {
     const native = nativeQimei36()
     if (/^[0-9a-f]{36}$/.test(native)) return native
   }

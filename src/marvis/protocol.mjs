@@ -11,9 +11,14 @@
 //   换成浏览器 UA 或 magpie 自己的 UA 都会被风控拦（4100404）。
 
 import { createHash, randomUUID } from "node:crypto"
+import { readFileSync } from "node:fs"
+import { dirname, join } from "node:path"
+import { fileURLToPath } from "node:url"
 import { mintUskey, deriveQimei36, deriveDev18 } from "./uskey.mjs"
 import { ACCESS_KEY, BUSINESS_ID, CLIENT, BROWSER_UA, BASE } from "../context.mjs"
 import { uskeyOf, qimei36 } from "./fingerprint.mjs"
+
+const HERE = dirname(fileURLToPath(import.meta.url))
 
 /** 聊天请求形状对齐 Marvis 1.60.3111 Mac 客户端观察值 */
 const CHAT_SCENE = "agent_chat"
@@ -23,7 +28,7 @@ const CHAT_REQ_SCENE = 0
 const CHAT_CLIENT_PLATFORM = "Windows"
 
 /**
- * 平台协议常量。默认值来自官方 Marvis 1.60.3111 安装包；env 可覆盖。
+ * 平台协议常量。macOS 的默认值来自官方 Marvis 1.60.3111 安装包；env 可覆盖。
  * Windows 版本号沿用现有值（没有本次 Mac 安装包证据可替换）。
  */
 const PROTOCOL = process.platform === "darwin" ? {
@@ -40,17 +45,34 @@ const PROTOCOL = process.platform === "darwin" ? {
   stainlessOS: "Windows",
 }
 
+/**
+ * 官方安装包同步过来的常量（`scripts/install-native.sh` 写的 native/keys.json）。
+ *
+ * ⚠ 官方 Marvis 升级后 appKey 和版本号都会变。重跑一次 install-native.sh 就同步过来了，
+ *   不用改代码。文件不存在时退回上面的内置默认值。
+ */
+function installedKeys() {
+  try {
+    const file = join(HERE, "..", "..", "native", "keys.json")
+    const parsed = JSON.parse(readFileSync(file, "utf8"))
+    return parsed && typeof parsed === "object" ? parsed : {}
+  } catch {
+    return {}
+  }
+}
+
 function envOr(name, fallback) {
   const value = process.env[name]
   return value ? String(value) : fallback
 }
 
 export function protocolConfig() {
+  const keys = installedKeys()
   return {
     ...PROTOCOL,
-    appKey: envOr("MARVIS_QIMEI_APPKEY", PROTOCOL.appKey),
-    clientVersion: envOr("MARVIS_CLIENT_VERSION", PROTOCOL.clientVersion),
-    platformVersion: envOr("MARVIS_PLATFORM_VERSION", PROTOCOL.platformVersion),
+    appKey: envOr("MARVIS_QIMEI_APPKEY", keys.appKey ?? PROTOCOL.appKey),
+    clientVersion: envOr("MARVIS_CLIENT_VERSION", keys.clientVersion ?? PROTOCOL.clientVersion),
+    platformVersion: envOr("MARVIS_PLATFORM_VERSION", keys.platformVersion ?? PROTOCOL.platformVersion),
     osVersion: envOr("MARVIS_OS_VERSION", PROTOCOL.osVersion),
   }
 }

@@ -63,7 +63,22 @@ test("config() 未登录也声明了模型，且 modalities 是数组、tool_cal
   await plugin.config(cfg)
   const models = cfg.provider?.[_internal.PROVIDER]?.models
   assert.ok(models && Object.keys(models).length > 0, "config.models 不能为空（铁律 1）")
-  assert.equal(models["deepseek-v4-1-flash-261017"]?.id, "deepseek-v4-1-flash-261017", "config.models 必须以真实模型名为键")
+  assert.equal(
+    models["deepseek-v4.1-flash-official"]?.id,
+    "deepseek-v4.1-flash-official",
+    "config.models 必须以真实模型名为键",
+  )
+  // 对外目录恰好是实测在跑的那 8 个
+  assert.deepEqual(Object.keys(models).sort(), [
+    "HY-Vision-2.0-instruct",
+    "deepseek-v4-flash-official",
+    "deepseek-v4-flash-volcengine",
+    "deepseek-v4.1-flash-external",
+    "deepseek-v4.1-flash-external-antidowngrade",
+    "deepseek-v4.1-flash-official",
+    "hy4",
+    "hy4-flash",
+  ])
 
   for (const m of Object.values(models)) {
     assert.equal(typeof m.id, "string")
@@ -201,15 +216,15 @@ test("config() 合并：用户改过的值优先，插件只补缺", async () =>
   const { staticModels } = await import("../src/context.mjs")
   const defaults = staticModels()
 
-  // 用户把 main-auto 的上下文改成 2M，并删掉了 hunyuan-turbos-vision
+  // 用户把官方 4.1 Flash 的上下文改成 2M，并删掉了 HY-Vision
   const user = Object.fromEntries(
     Object.entries(defaults)
       .filter(([id]) => id !== "HY-Vision-2.0-instruct")
-      .map(([id, m]) => [id, id === "deepseek-v4-1-flash-261017" ? { ...m, limit: { ...m.limit, context: 2_000_000 } } : m]),
+      .map(([id, m]) => [id, id === "deepseek-v4.1-flash-official" ? { ...m, limit: { ...m.limit, context: 2_000_000 } } : m]),
   )
 
   const merged = mergeModels(defaults, user)
-  const main = merged["deepseek-v4-1-flash-261017"]
+  const main = merged["deepseek-v4.1-flash-official"]
 
   assert.equal(main.limit.context, 2_000_000, "用户设的 2M 必须保留")
   assert.equal(typeof main.limit.output, "number", "用户没改的 output 不能被吃掉")
@@ -227,8 +242,10 @@ test("config() 已有 provider 时不重置用户配置", async () => {
         api: "https://custom.example.com/v1",
         models: [
           {
-            id: "main-auto",
+            // 旧存档的形状：键是旧显示名，条目带旧 apiId
+            id: "deepseek-v4-1-flash-261017",
             name: "我的 V4.1 Flash",
+            apiId: "main-auto",
             limit: { context: 2_000_000, output: 64_000 },
             modalities: { input: ["text"], output: ["text"] },
             tool_call: true,
@@ -243,8 +260,9 @@ test("config() 已有 provider 时不重置用户配置", async () => {
   const p = cfg.provider.marvis
   assert.equal(p.name, "我改的名字", "provider 名不能被我覆盖")
   assert.equal(p.api, "https://custom.example.com/v1", "api 不能被我覆盖")
-  assert.equal(p.models["deepseek-v4-1-flash-261017"].limit.context, 2_000_000, "上下文不能被我覆盖")
-  assert.equal(p.models["deepseek-v4-1-flash-261017"].name, "我的 V4.1 Flash")
-  assert.equal(p.models["deepseek-v4-1-flash-261017"].id, "deepseek-v4-1-flash-261017")
-  assert.equal(p.models["deepseek-v4-1-flash-261017"].apiId, "main-auto", "apiId 保留上游槽位名")
+  // 用户旧配置里的条目按旧显示名进来，现在升级成新的实测条目
+  assert.equal(p.models["deepseek-v4.1-flash-official"].limit.context, 2_000_000, "上下文不能被我覆盖")
+  assert.equal(p.models["deepseek-v4.1-flash-official"].name, "我的 V4.1 Flash")
+  assert.equal(p.models["deepseek-v4.1-flash-official"].id, "deepseek-v4.1-flash-official")
+  assert.equal(p.models["deepseek-v4.1-flash-official"].apiId, "deepseek-v4.1-flash-official", "apiId 是新的上游槽位名")
 })

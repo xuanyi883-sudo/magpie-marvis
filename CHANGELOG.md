@@ -3,6 +3,16 @@
 > 每个版本一节，**一条一行**，说用户能感知的变化。
 > 格式与规矩见 [UPDATING.md](./UPDATING.md)。
 
+## 0.2.65 — 2026-12-23
+
+**改（模型目录换成实测清单，官方升级后重跑脚本即可）**
+
+- 对外模型目录换成 2026-12-23 实测在跑的 8 个：`deepseek-v4.1-flash-official`、`deepseek-v4.1-flash-external`、`deepseek-v4-flash-official`、`deepseek-v4.1-flash-external-antidowngrade`、`deepseek-v4-flash-volcengine`、`hy4`、`hy4-flash`、`HY-Vision-2.0-instruct`
+- 旧槽位（`main-auto`、`deepseek-v4-pro-external`、`hy3-preview-agent`、`hy3-preview-agent-real`）从表里删掉，但老路由里的名字和旧数字下标会自动改指向上面这些新槽位，升级不用手工改路由
+- 删掉 `claude-sonnet-4-6` / `claude-opus-4-6` / `gpt-5.4`：两个免费账号实测都回 `4130001 无效模型id`，Marvis 本身没有付费套餐，这三个名字来自老插件抄的上游注册表
+- `scripts/install-native.sh` 改成从官方安装包自动读 `MARVIS_QIMEI_APPKEY` 与版本号，写入 `native/keys.json`；官方 Marvis 升级后重跑一次脚本即可同步三个文件（`beacon_napi.node`、`BeaconAPI_Base.framework`、`keys.json`），不必改代码
+- 默认模型改为 `deepseek-v4.1-flash-official`
+
 ## 0.2.64 — 2026-12-23
 
 **修（4100404：对齐官方 Mac 客户端身份与请求形状，不再依赖客户端运行）**
