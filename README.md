@@ -18,7 +18,6 @@ magpie plugin add github:xuanyi883-sudo/magpie-marvis
 | --- | --- |
 | QQ 登录 / 微信登录 | 打开一个独立的浏览器窗口，授权完窗口自己关掉 |
 | 从本机 Marvis 导入 | 需要本机装着并登录了 Marvis 客户端。**Windows 专属** |
-| QQ / 微信登录（粘贴回调地址） | 给没有浏览器的机器用。在别处登录后，把地址栏里 `…marvis_oauth?login_type=QC&code=…` 整条粘回来 |
 
 每个账号会分到一个独立的设备 guid，所以多个号能并存。**guid 换掉就会掉登录态**。
 
@@ -26,7 +25,7 @@ magpie plugin add github:xuanyi883-sudo/magpie-marvis
 
 必需。上游从 2026-11-18 起要求每个请求带一枚真 qimei36，随机串和合成值一律返回 `4100404`。
 
-这枚值**不是我们算的，是官方 Marvis 客户端在它的 Beacon SDK 里算的**，而且和这台机器绑定。仓库已经把官方 macOS 版 Beacon SDK 打包进 `native/`，macOS 用户装上插件就能自动算本机真指纹，什么都不用填。
+这枚值**不是我们算的，是官方 Marvis 客户端在它的 Beacon SDK 里算的**，而且和这台机器绑定。仓库已经把官方 macOS 版和 Windows 版 Beacon SDK 分别打包进 `native/` 和 `native/win32/`，两个平台装上插件就能自动算本机真指纹，什么都不用填。
 
 三条实测结论（2026-12-23，两个账号对照）：
 
@@ -44,11 +43,11 @@ Beacon SDK 会根据**它所在机器的硬件信息**动态算一枚指纹。�
 
 - 同一台机器上，怎么算都是同一枚
 - 把 `native/` 下的文件拷到别的机器，算出来的是**那台机器**自己的指纹
-- 这三个文件里不存任何人的指纹，只是算法本体，谁用都不泄露别人
+- 这些文件里不存任何人的指纹，只是算法本体，谁用都不泄露别人
 
 ### Windows 用户
 
-Windows 版官方客户端用的是另一套 SDK（`beacon_napi.node` + `qimei.dll` + `beacon_sdk.dll` + `beacon_wrapper.dll`），需要自行从 Windows 版客户端取，放进 `native/` 并手写 `native/keys.json`（`appKey` 用 `0WIN06Y06DKV1IUQ`）。凑不齐就走下面的配置文件方式。
+Windows 版用的是另一套 SDK（`beacon_napi.node` + `qimei.dll` + `beacon_sdk.dll` + `beacon_wrapper.dll`），随仓库放在 `native/win32/`；`native/keys.json` 的 `win32` 节点里是 Windows 的 appKey（`0WIN06Y06DKV1IUQ`）和版本号。装上插件就自动算本机真指纹，不用自己拷文件。Windows 上 qimei 是异步算的（约 1 秒出值），插件会自动等它。
 
 ### 官方客户端升级后
 
