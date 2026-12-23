@@ -3,6 +3,15 @@
 > 每个版本一节，**一条一行**，说用户能感知的变化。
 > 格式与规矩见 [UPDATING.md](./UPDATING.md)。
 
+## 0.2.71 — 2026-12-24
+
+**修（Windows 指纹能用了：等异步 qimei36 出值）**
+
+- 真 Windows 上实测发现：Windows 版 Beacon SDK 的 qimei 是异步算的 —— `init` 后立刻 `getQimei()` 返回 `null`，约 1 秒后再取才有 36 位真值（macOS 是同步立即出值）
+- 新增 `qimei36Ready()` 轮询等待，`loader.mjs` 构造请求头前 `await` 它（最多等 5 秒，等不到会给出原因）；配置回退路径的 home 目录加 `os.homedir()` 兜底（Windows 没有 `HOME`）
+- CI 新增 `windows-latest` 任务：真加载 `native/win32/` 的 Beacon SDK，验证 qimei36 是 36 位十六进制且两次一致、SDK uskey 非空；修复前实测 qimei 为空，修复后通过
+- 顺手去掉 CHANGELOG 里 0.2.69 / 0.2.68 各重复一行的标题
+
 ## 0.2.70 — 2026-12-24
 
 **修（新设备秒用：框架目录不再用符号链接，报错带真实原因）**
@@ -12,7 +21,6 @@
 - 判据：新设备装上插件、登录、直接发消息，无需任何手工步骤
 
 ## 0.2.69 — 2026-12-24
-## 0.2.69 — 2026-12-24
 
 **改（Windows 也开箱即用：官方 Windows 版 Beacon SDK 随仓库分发）**
 
@@ -20,7 +28,6 @@
 - 四件套随仓库分发到 `native/win32/`，Windows 用户装上插件就自动算本机真指纹，不再需要手凑文件或写配置
 - `keys.json` 加 `win32` 节点（Windows appKey `0WIN06Y06DKV1IUQ`、版本 `1.60.3800.108`）；`protocol.mjs` 和 `fingerprint.mjs` 按平台读取对应节点
 
-## 0.2.68 — 2026-12-24
 ## 0.2.68 — 2026-12-24
 
 **改（仓库自带 macOS 版 Beacon SDK，装上就能算指纹）**
