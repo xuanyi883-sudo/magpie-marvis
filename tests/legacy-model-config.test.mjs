@@ -31,6 +31,7 @@ import {
   providerModels,
   UNAVAILABLE_MODEL_IDS,
   isUnavailableModel,
+  canonicalModelId,
 } from "../src/context.mjs"
 import { mergeModels } from "../src/hooks/config.mjs"
 
@@ -43,7 +44,6 @@ const CATALOG = [
   "deepseek-v4.1-flash-official",
   "deepseek-v4.1-flash-external",
   "deepseek-v4-flash-official",
-  "deepseek-v4.1-flash-external-antidowngrade",
   "deepseek-v4-flash-volcengine",
   "hy4",
   "hy4.1-flash",
@@ -103,6 +103,7 @@ test("对象形态：四个旧真实槽位各自并入对应条目，默认 8 �
     assert.ok(merged[target], `${slot} 必须并进 ${target}`)
     assert.equal(merged[target].id, target)
     assert.equal(merged[target].name, target)
+    assert.equal(merged[target].apiId, canonicalModelId(target))
   }
   for (const key of defaultKeys) {
     assert.ok(merged[key], `默认模型 ${key} 不能被旧槽位挤掉`)
@@ -298,7 +299,7 @@ test("用户自己的旧槽位条目被认出来，并入对应的新目录条�
   assert.equal(merged[LEGACY_SLOT_TARGET["app-auto"]].apiId, "deepseek-v4.1-flash-official")
   assert.ok(merged[LEGACY_SLOT_TARGET["file-auto"]], "旧槽位条目不许被删")
   assert.equal(merged[LEGACY_SLOT_TARGET["file-auto"]].id, LEGACY_SLOT_TARGET["file-auto"])
-  assert.equal(merged[LEGACY_SLOT_TARGET["file-auto"]].apiId, "deepseek-v4.1-flash-external")
+  assert.equal(merged[LEGACY_SLOT_TARGET["file-auto"]].apiId, "deepseek-v4-pro-official")
 })
 
 test("staticModels() / providerModels() 只列实测在跑的 8 个模型，且不暴露旧槽位名", () => {
@@ -322,20 +323,14 @@ test("staticModels() / providerModels() 只列实测在跑的 8 个模型，且�
     assert.notEqual(model.name, "main-auto")
     assert.ok(LEGACY_REAL_SLOTS.includes(key) === false, "展示目录不包含旧真实槽位")
   }
-  // apiId 是上游槽位名：HY-Vision 与 pro-official 的槽位名与显示名不同
+  // apiId 是上游槽位名：HY-Vision、external、hy4.1-flash 的槽位名与显示名不同
   assert.equal(statics["HY-Vision-2.0-instruct"].apiId, "hunyuan-turbos-vision")
   assert.equal(providers["HY-Vision-2.0-instruct"].api.id, "hunyuan-turbos-vision")
-  assert.equal(
-    statics["deepseek-v4.1-flash-external-antidowngrade"].apiId,
-    "deepseek-v4-pro-official",
-  )
-  assert.equal(
-    providers["deepseek-v4.1-flash-external-antidowngrade"].api.id,
-    "deepseek-v4-pro-official",
-  )
+  // 2026-12-24：external 与防降级槽位合并，用 pro-official 保住固定映射
+  assert.equal(statics["deepseek-v4.1-flash-external"].apiId, "deepseek-v4-pro-official")
+  assert.equal(providers["deepseek-v4.1-flash-external"].api.id, "deepseek-v4-pro-official")
   for (const name of [
     "deepseek-v4.1-flash-official",
-    "deepseek-v4.1-flash-external",
     "deepseek-v4-flash-official",
     "deepseek-v4-flash-volcengine",
     "hy4",
@@ -441,7 +436,7 @@ test("二次合并幂等：带空白的主观配置不会在第二次合并里�
   assert.equal(once["deepseek-v4.1-flash-official"].apiId, "deepseek-v4.1-flash-official")
   assert.equal(once["deepseek-v4.1-flash-official"].limit.context, 2_000_000, "用户改过的值保留")
   assert.ok(once["deepseek-v4.1-flash-external"], "旧槽位条目一次合并后并进实测条目")
-  assert.equal(once["deepseek-v4.1-flash-external"].apiId, "deepseek-v4.1-flash-external")
+  assert.equal(once["deepseek-v4.1-flash-external"].apiId, "deepseek-v4-pro-official")
   assert.equal(once["deepseek-v4.1-flash-external"].limit.context, 500_000, "用户改过的值保留")
   assert.equal(once["kimi-k2.5"], undefined, "denylist 的空白变体一次合并就删掉")
 

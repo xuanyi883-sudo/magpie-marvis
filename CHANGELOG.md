@@ -3,6 +3,14 @@
 > 每个版本一节，**一条一行**，说用户能感知的变化。
 > 格式与规矩见 [UPDATING.md](./UPDATING.md)。
 
+## 0.2.79 — 2026-12-24
+
+**修（纠正 0.2.78 的过度合并）+ 改（只合并真重复的一对）**
+
+- 0.2.78 把 V4.1 Flash 官方版、外部版/4pro 防降级、上一代 V4 Flash 揉成一条，是误判：实测这三者响应体里的模型名各不相同；本版恢复 `deepseek-v4.1-flash-official`（V4.1 官方版）、`deepseek-v4.1-flash-external`（V4.1 外部版，底层用固定防降级槽位 `deepseek-v4-pro-official`）、`deepseek-v4-flash-official`（上一代 V4 Flash）三条独立入口
+- `deepseek-v4-flash-official` 与 `deepseek-v4-flash-volcengine` 同为上一代 V4 Flash 但通道不同：实测前者能看图、后者纯文本，各自保留
+- 仅合并实测同一模型的 `deepseek-v4.1-flash-external-antidowngrade` 与 `deepseek-v4-pro-official`；对外目录 9 → 8 条，旧名字与下标全部保留归一映射
+
 ## 0.2.77 — 2026-12-24
 
 **改（hy4-flash 显示名跟上 Hy4.1 flash 升级）**
