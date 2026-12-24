@@ -3,6 +3,14 @@
 > 每个版本一节，**一条一行**，说用户能感知的变化。
 > 格式与规矩见 [UPDATING.md](./UPDATING.md)。
 
+## 0.2.78 — 2026-12-24
+
+**改（合并重复的 DeepSeek V4.1 Flash 通道）**
+
+- 实测 `deepseek-v4.1-flash-official`、`deepseek-v4.1-flash-external`、`deepseek-v4-pro-official`（防降级）、`deepseek-v4-flash-official` 落点与能力一致，对外目录合成 `deepseek-v4.1-flash-official` 一条，9 个模型减为 6 个
+- 旧名字与旧数字下标全部保留归一映射，用户老路由不打断；不同通道谁更快交给 magpie 的路由策略，插件不重复列条目、不自己测速（避免额外打上游增加 4100404 风险）
+- README 模型表与下标 / 别名测试同步
+
 ## 0.2.77 — 2026-12-24
 
 **改（hy4-flash 显示名跟上 Hy4.1 flash 升级）**
