@@ -299,7 +299,7 @@ test("用户自己的旧槽位条目被认出来，并入对应的新目录条�
   assert.equal(merged[LEGACY_SLOT_TARGET["app-auto"]].apiId, "deepseek-v4.1-flash-official")
   assert.ok(merged[LEGACY_SLOT_TARGET["file-auto"]], "旧槽位条目不许被删")
   assert.equal(merged[LEGACY_SLOT_TARGET["file-auto"]].id, LEGACY_SLOT_TARGET["file-auto"])
-  assert.equal(merged[LEGACY_SLOT_TARGET["file-auto"]].apiId, "deepseek-v4-pro-official")
+  assert.equal(merged[LEGACY_SLOT_TARGET["file-auto"]].apiId, "deepseek-v4.1-flash-external")
 })
 
 test("staticModels() / providerModels() 只列实测在跑的 8 个模型，且不暴露旧槽位名", () => {
@@ -327,8 +327,8 @@ test("staticModels() / providerModels() 只列实测在跑的 8 个模型，且�
   assert.equal(statics["HY-Vision-2.0-instruct"].apiId, "hunyuan-turbos-vision")
   assert.equal(providers["HY-Vision-2.0-instruct"].api.id, "hunyuan-turbos-vision")
   // 2026-12-24：external 与防降级槽位合并，用 pro-official 保住固定映射
-  assert.equal(statics["deepseek-v4.1-flash-external"].apiId, "deepseek-v4-pro-official")
-  assert.equal(providers["deepseek-v4.1-flash-external"].api.id, "deepseek-v4-pro-official")
+  assert.equal(statics["deepseek-v4.1-flash-external"].apiId, "deepseek-v4.1-flash-external")
+  assert.equal(providers["deepseek-v4.1-flash-external"].api.id, "deepseek-v4.1-flash-external")
   for (const name of [
     "deepseek-v4.1-flash-official",
     "deepseek-v4-flash-official",
@@ -436,7 +436,7 @@ test("二次合并幂等：带空白的主观配置不会在第二次合并里�
   assert.equal(once["deepseek-v4.1-flash-official"].apiId, "deepseek-v4.1-flash-official")
   assert.equal(once["deepseek-v4.1-flash-official"].limit.context, 2_000_000, "用户改过的值保留")
   assert.ok(once["deepseek-v4.1-flash-external"], "旧槽位条目一次合并后并进实测条目")
-  assert.equal(once["deepseek-v4.1-flash-external"].apiId, "deepseek-v4-pro-official")
+  assert.equal(once["deepseek-v4.1-flash-external"].apiId, "deepseek-v4.1-flash-external")
   assert.equal(once["deepseek-v4.1-flash-external"].limit.context, 500_000, "用户改过的值保留")
   assert.equal(once["kimi-k2.5"], undefined, "denylist 的空白变体一次合并就删掉")
 

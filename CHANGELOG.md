@@ -3,6 +3,13 @@
 > 每个版本一节，**一条一行**，说用户能感知的变化。
 > 格式与规矩见 [UPDATING.md](./UPDATING.md)。
 
+## 0.2.80 — 2026-12-24
+
+**改（按实测名字发请求）**
+
+- `deepseek-v4.1-flash-external` 的 `apiId` 从 `deepseek-v4-pro-official` 改回同名 `deepseek-v4.1-flash-external`：两条槽位实测都回同一个模型，没必要让选 external 的用户发 pro 的名字
+- 所有旧名字（含 `deepseek-v4-pro-official`、`deepseek-v4.1-flash-external-antidowngrade`、`file-auto` 等）归一到 `deepseek-v4.1-flash-external`；目录仍是 8 个，显示名与实测模型名一一对应
+
 ## 0.2.79 — 2026-12-24
 
 **修（纠正 0.2.78 的过度合并）+ 改（只合并真重复的一对）**

@@ -78,14 +78,14 @@ test("旧下标 4 / 5 / 6 是 identity：原样发给上游，不归一成任何
 test("数字别名：新下标 8..15 是 8 个新槽位，旧下标 0..3 / 7 保留旧含义", () => {
   // 新表 8 条 → 下标 "8"…"15"
   assert.equal(canonicalModelId("8"), "deepseek-v4.1-flash-official")
-  assert.equal(canonicalModelId("9"), "deepseek-v4-pro-official")
+  assert.equal(canonicalModelId("9"), "deepseek-v4.1-flash-external")
   assert.equal(canonicalModelId("10"), "deepseek-v4-flash-official")
   assert.equal(canonicalModelId("11"), "deepseek-v4-flash-volcengine")
   assert.equal(canonicalModelId("14"), "hunyuan-turbos-vision")
   assert.equal(canonicalModelId("15"), "venus-vision-llm")
   // 旧存档里的下标是**冻结**的旧位置含义，不跟新表顺序走
   assert.equal(canonicalModelId("0"), "deepseek-v4.1-flash-official")
-  assert.equal(canonicalModelId("1"), "deepseek-v4-pro-official")
+  assert.equal(canonicalModelId("1"), "deepseek-v4.1-flash-external")
   assert.equal(canonicalModelId("2"), "deepseek-v4-flash-volcengine")
   assert.equal(canonicalModelId("3"), "hy4-flash")
   assert.equal(canonicalModelId("7"), "hunyuan-turbos-vision")
