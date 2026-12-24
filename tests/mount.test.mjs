@@ -77,7 +77,7 @@ test("config() 未登录也声明了模型，且 modalities 是数组、tool_cal
     "deepseek-v4.1-flash-external-antidowngrade",
     "deepseek-v4.1-flash-official",
     "hy4",
-    "hy4-flash",
+    "hy4.1-flash",
     "qwen3-vision",
   ])
 

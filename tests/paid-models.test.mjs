@@ -26,7 +26,7 @@ const CATALOG = [
   "deepseek-v4.1-flash-external-antidowngrade",
   "deepseek-v4-flash-volcengine",
   "hy4",
-  "hy4-flash",
+  "hy4.1-flash",
   "qwen3-vision",
 ]
 

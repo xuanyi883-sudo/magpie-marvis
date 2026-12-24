@@ -73,6 +73,10 @@ test("旧槽位名升级到当前实测槽位（不再原样返回）", () => {
   assert.equal(canonicalModelId("hy3"), "hy4-flash")
   assert.equal(canonicalModelId("hy3-preview-agent"), "deepseek-v4-flash-volcengine")
   assert.equal(canonicalModelId("hy3-preview-agent-real"), "hy4-flash")
+  // 2026-12-24：显示名改成 hy4.1-flash 后，老路由里的 hy4-flash 仍归一到同一个上游槽位
+  assert.equal(canonicalModelId("hy4-flash"), "hy4-flash")
+  assert.equal(canonicalModelId("hy4.1-flash"), "hy4-flash")
+  assert.equal(displayModelId("hy4-flash"), "hy4.1-flash")
 })
 
 test("loader 确实调用了归一函数（改回不调用会 400）", () => {
