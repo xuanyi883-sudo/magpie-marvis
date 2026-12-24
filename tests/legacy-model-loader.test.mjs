@@ -122,9 +122,9 @@ const LEGACY_REAL_SLOTS = ["app-auto", "file-auto", "computer-auto", "browser-au
 /** 旧真实槽位升级到的当前实测槽位 */
 const LEGACY_SLOT_TARGET = {
   "app-auto": "deepseek-v4.1-flash-official",
-  "file-auto": "deepseek-v4-pro-official",
-  "computer-auto": "deepseek-v4-pro-official",
-  "browser-auto": "deepseek-v4-pro-official",
+  "file-auto": "deepseek-v4.1-flash-external",
+  "computer-auto": "deepseek-v4.1-flash-external",
+  "browser-auto": "deepseek-v4.1-flash-external",
 }
 
 test("旧真实槽位 app-auto/file-auto/computer-auto/browser-auto 上游 200 → 出网 1 次、返回 200", async () => {

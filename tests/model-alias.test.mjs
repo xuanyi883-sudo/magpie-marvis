@@ -23,7 +23,7 @@ import { MODEL_ALIASES, canonicalModelId, displayModelId, DISPLAY_BY_SLOT } from
 
 test("数字 ID 按新表顺序映射到槽位名（下标 8..15）", () => {
   assert.equal(canonicalModelId("8"), "deepseek-v4.1-flash-official")
-  assert.equal(canonicalModelId("9"), "deepseek-v4-pro-official")
+  assert.equal(canonicalModelId("9"), "deepseek-v4.1-flash-external")
   assert.equal(canonicalModelId("15"), "venus-vision-llm")
   // 真实模型名也要归一成上游槽位
   assert.equal(canonicalModelId("deepseek-v4-1-flash-261017"), "deepseek-v4.1-flash-official")
@@ -37,7 +37,7 @@ test("数字 ID 按新表顺序映射到槽位名（下标 8..15）", () => {
 test("旧数字下标保持冻结的旧含义，指向当前实测槽位", () => {
   // 旧存档里的 "0"…"3" / "7" 是老位置，不是新表的位置
   assert.equal(canonicalModelId("0"), "deepseek-v4.1-flash-official")
-  assert.equal(canonicalModelId("1"), "deepseek-v4-pro-official")
+  assert.equal(canonicalModelId("1"), "deepseek-v4.1-flash-external")
   assert.equal(canonicalModelId("2"), "deepseek-v4-flash-volcengine")
   assert.equal(canonicalModelId("3"), "hy4-flash")
   assert.equal(canonicalModelId("7"), "hunyuan-turbos-vision")
@@ -65,9 +65,9 @@ test("旧槽位名升级到当前实测槽位（不再原样返回）", () => {
   //   升级到当前实测在跑的那个模型。
   assert.equal(canonicalModelId("main-auto"), "deepseek-v4.1-flash-official")
   assert.equal(canonicalModelId("app-auto"), "deepseek-v4.1-flash-official")
-  assert.equal(canonicalModelId("file-auto"), "deepseek-v4-pro-official")
-  assert.equal(canonicalModelId("computer-auto"), "deepseek-v4-pro-official")
-  assert.equal(canonicalModelId("browser-auto"), "deepseek-v4-pro-official")
+  assert.equal(canonicalModelId("file-auto"), "deepseek-v4.1-flash-external")
+  assert.equal(canonicalModelId("computer-auto"), "deepseek-v4.1-flash-external")
+  assert.equal(canonicalModelId("browser-auto"), "deepseek-v4.1-flash-external")
   assert.equal(canonicalModelId("hy3"), "hy4-flash")
   assert.equal(canonicalModelId("hy3-preview-agent"), "deepseek-v4-flash-volcengine")
   assert.equal(canonicalModelId("hy3-preview-agent-real"), "hy4-flash")
@@ -86,23 +86,23 @@ test("loader 确实调用了归一函数（改回不调用会 400）", () => {
 test("旧显示名 deepseek-v4-pro-202606 仍能归一（改名不打断已有路由）", () => {
   // 0.2.22 及以前该槽位的展示名就是它；用户路由组里可能还写着这个名字。
   // 现在它指向合并后的 external 条目（apiId 用防降级固定槽位）。
-  assert.equal(canonicalModelId("deepseek-v4-pro-202606"), "deepseek-v4-pro-official")
+  assert.equal(canonicalModelId("deepseek-v4-pro-202606"), "deepseek-v4.1-flash-external")
 })
 
 test("官方 4.1f 与外部 4.1f 归一到不同入口，防降级旧名并入外部入口", () => {
   assert.equal(canonicalModelId("deepseek-v4-1-flash-261017"), "deepseek-v4.1-flash-official")
-  assert.equal(canonicalModelId("deepseek-v4-1-flash-261017-antidowngrade"), "deepseek-v4-pro-official")
+  assert.equal(canonicalModelId("deepseek-v4-1-flash-261017-antidowngrade"), "deepseek-v4.1-flash-external")
   assert.notEqual(
     canonicalModelId("deepseek-v4-1-flash-261017"),
     canonicalModelId("deepseek-v4-1-flash-261017-antidowngrade"),
     "官方与外部两条入口不能塌成同一个",
   )
-  // 2026-12-24：external 与防降级槽位实测同模型，合并后显示名去掉后缀，apiId 用固定映射
-  assert.equal(displayModelId("deepseek-v4-pro-official"), "deepseek-v4.1-flash-external")
+  // 2026-12-24：external 与防降级槽位实测同模型，合并后同名发 external
+  assert.equal(displayModelId("deepseek-v4.1-flash-external"), "deepseek-v4.1-flash-external")
 })
 
 test("0.2.23/0.2.24 的中文后缀显示名仍能归一（改名不打断已有路由）", () => {
-  assert.equal(canonicalModelId("deepseek-v4-1-flash-261017 (防降级)"), "deepseek-v4-pro-official")
+  assert.equal(canonicalModelId("deepseek-v4-1-flash-261017 (防降级)"), "deepseek-v4.1-flash-external")
 })
 
 test("模型显示名必须是纯 ASCII —— 非 ASCII 会让部分客户端（Copilot）在回复阶段卡死", () => {

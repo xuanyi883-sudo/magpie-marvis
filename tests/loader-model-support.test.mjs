@@ -223,7 +223,7 @@ test("目录里 8 个槽位 / 显示名 / 新下标 8..15 全部放行（实测�
   assert.equal(Object.keys(DISPLAY_BY_SLOT).length, 8)
   assert.equal(
     Object.keys(MODEL_ALIASES).length,
-    28,
+    27,
     "8 个新下标 8..15 + 旧下标 0..3 与 7 + 旧名字",
   )
 
