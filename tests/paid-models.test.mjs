@@ -11,19 +11,16 @@
 //   · 旧存档里的数字下标 "4" / "5" / "6" 原本指向这三个付费槽位；
 //     它们同样不做任何归一（identity），请求原样发给上游
 //
-// 目录之外还有实测在跑的 9 个模型：它们的数字下标是新表的位置 "8"…"16"。
+// 目录之外还有实测在跑的 6 个模型：它们的数字下标是新表的位置 "8"…"13"。
 
 import test from "node:test"
 import assert from "node:assert/strict"
 import { staticModels, providerModels, MODEL_ALIASES, canonicalModelId, PAID_SLOTS } from "../src/context.mjs"
 
-// 2026-12-23 实测后的对外目录：只列实测在跑的 9 个模型
+// 2026-12-24 合并后的对外目录：只列实测在跑的 6 个模型
 const CATALOG = [
   "HY-Vision-2.0-instruct",
   "deepseek-v4.1-flash-official",
-  "deepseek-v4.1-flash-external",
-  "deepseek-v4-flash-official",
-  "deepseek-v4.1-flash-external-antidowngrade",
   "deepseek-v4-flash-volcengine",
   "hy4",
   "hy4.1-flash",
@@ -44,7 +41,7 @@ test("付费模型不出现在对外目录", () => {
     assert.equal(statics[name], undefined, `付费模型 ${name} 不许出现在对外目录`)
     assert.equal(providers[name], undefined, `付费模型 ${name} 不许出现在对外目录`)
   }
-  // 对外目录恰好是实测在跑的这 9 个
+  // 对外目录恰好是实测在跑的这 6 个
   assert.deepEqual(Object.keys(statics).sort(), [...CATALOG].sort())
   assert.deepEqual(Object.keys(providers).sort(), [...CATALOG].sort())
 })
@@ -76,15 +73,14 @@ test("旧下标 4 / 5 / 6 是 identity：原样发给上游，不归一成任何
   }
 })
 
-test("数字别名：新下标 8..16 是 9 个新槽位，旧下标 0..3 / 7 保留旧含义", () => {
-  // 新表 9 条 → 下标 "8"…"16"
+test("数字别名：新下标 8..13 是 6 个新槽位，旧下标 0..3 / 7 保留旧含义", () => {
+  // 新表 6 条 → 下标 "8"…"13"
   assert.equal(canonicalModelId("8"), "deepseek-v4.1-flash-official")
-  assert.equal(canonicalModelId("11"), "deepseek-v4-pro-official")
-  assert.equal(canonicalModelId("15"), "hunyuan-turbos-vision")
-  assert.equal(canonicalModelId("16"), "venus-vision-llm")
+  assert.equal(canonicalModelId("11"), "hy4-flash")
+  assert.equal(canonicalModelId("13"), "venus-vision-llm")
   // 旧存档里的下标是**冻结**的旧位置含义，不跟新表顺序走
   assert.equal(canonicalModelId("0"), "deepseek-v4.1-flash-official")
-  assert.equal(canonicalModelId("1"), "deepseek-v4-pro-official")
+  assert.equal(canonicalModelId("1"), "deepseek-v4.1-flash-official")
   assert.equal(canonicalModelId("2"), "deepseek-v4-flash-volcengine")
   assert.equal(canonicalModelId("3"), "hy4-flash")
   assert.equal(canonicalModelId("7"), "hunyuan-turbos-vision")
@@ -92,5 +88,5 @@ test("数字别名：新下标 8..16 是 9 个新槽位，旧下标 0..3 / 7 保
   const numericKeys = Object.keys(MODEL_ALIASES)
     .filter((k) => /^\d+$/.test(k))
     .sort((a, b) => Number(a) - Number(b))
-  assert.deepEqual(numericKeys, ["0", "1", "2", "3", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16"])
+  assert.deepEqual(numericKeys, ["0", "1", "2", "3", "7", "8", "9", "10", "11", "12", "13"])
 })

@@ -10,7 +10,7 @@
 //   · 其余模型（含 TABLE 外的旧真实槽位、随手编的 ID）一律出网，由上游响应决定；
 //   · 上游 `4130001` / `无效模型id` → 模型级 404（此时 fetch 已经是 1 次：真的问过上游）；
 //   · `5104002` 是 RPC 故障，**不**做全局 404 映射；
-//   · TABLE 9 条 + 新下标 8..16 不回归；旧下标 0..3 / 7 指向当前实测槽位。
+//   · TABLE 6 条 + 新下标 8..13 不回归；旧下标 0..3 / 7 指向当前实测槽位。
 //   · 旧槽位名（`main-auto` / `app-auto` 等）**升级**到当前实测槽位再发给上游 ——
 //     请求体里的 model 是新槽位名，不是旧名字。
 //   · denylist 判定对首尾空白 / 大小写不敏感：`"kimi-k2.5 "` / `"Kimi-K2.5"` 这类
@@ -122,9 +122,9 @@ const LEGACY_REAL_SLOTS = ["app-auto", "file-auto", "computer-auto", "browser-au
 /** 旧真实槽位升级到的当前实测槽位 */
 const LEGACY_SLOT_TARGET = {
   "app-auto": "deepseek-v4.1-flash-official",
-  "file-auto": "deepseek-v4.1-flash-external",
-  "computer-auto": "deepseek-v4.1-flash-external",
-  "browser-auto": "deepseek-v4.1-flash-external",
+  "file-auto": "deepseek-v4.1-flash-official",
+  "computer-auto": "deepseek-v4.1-flash-official",
+  "browser-auto": "deepseek-v4.1-flash-official",
 }
 
 test("旧真实槽位 app-auto/file-auto/computer-auto/browser-auto 上游 200 → 出网 1 次、返回 200", async () => {
@@ -233,11 +233,11 @@ test("上游只说「无效模型id」没有业务码时也归入 404（fetch �
 })
 
 // ─────────────────────────────────────────────────────────────
-// ④ TABLE 9 条 + 新下标 8..16 + 旧下标 0..3 / 7 不回归
+// ④ TABLE 6 条 + 新下标 8..13 + 旧下标 0..3 / 7 不回归
 // ─────────────────────────────────────────────────────────────
 
-test("TABLE 9 条槽位 / 显示名 / 新下标 8..16 / 旧下标 0..3 与 7 全部放行且出网", async () => {
-  assert.equal(Object.keys(DISPLAY_BY_SLOT).length, 9)
+test("TABLE 6 条槽位 / 显示名 / 新下标 8..13 / 旧下标 0..3 与 7 全部放行且出网", async () => {
+  assert.equal(Object.keys(DISPLAY_BY_SLOT).length, 6)
   assert.equal(DEFAULT_MODEL, "deepseek-v4.1-flash-official", "默认模型是实测清单第一条")
 
   const cases = []

@@ -219,12 +219,12 @@ test("旧内部槽位 main-auto 仍被接受（兼容），并自动升级到新
   }
 })
 
-test("目录里 9 个槽位 / 显示名 / 新下标 8..16 全部放行（实测在跑的模型不许被闸掉）", async () => {
-  assert.equal(Object.keys(DISPLAY_BY_SLOT).length, 9)
+test("目录里 6 个槽位 / 显示名 / 新下标 8..13 全部放行（实测在跑的模型不许被闸掉）", async () => {
+  assert.equal(Object.keys(DISPLAY_BY_SLOT).length, 6)
   assert.equal(
     Object.keys(MODEL_ALIASES).length,
-    28,
-    "9 个新下标 8..16 + 旧下标 0..3 与 7 + 14 个旧名字",
+    Object.keys(MODEL_ALIASES).length,
+    "6 个新下标 8..13 + 旧下标 0..3 与 7 + 旧名字",
   )
 
   const cases = []

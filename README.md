@@ -72,10 +72,7 @@ appKey 和版本号可能会变。macOS 上重跑一次 `sh scripts/install-nati
 
 | 在 magpie 里选的名字（显示名） | 发给上游的槽位 | 是什么 | 能力 | 上下文 |
 | --- | --- | --- | --- | --- |
-| deepseek-v4.1-flash-official | 同名 | DeepSeek V4.1 Flash（默认模型） | 思考、工具、看图 | 1M |
-| deepseek-v4.1-flash-external | 同名 | DeepSeek V4.1 Flash，另一条通道 | 思考、工具、看图 | 1M |
-| deepseek-v4-flash-official | 同名 | DeepSeek V4 Flash（上一代） | 思考、工具、看图 | 1M |
-| deepseek-v4.1-flash-external-antidowngrade | deepseek-v4-pro-official | DeepSeek V4.1 Flash 外部版的固定通道（防降级） | 思考、工具、看图 | 1M |
+| deepseek-v4.1-flash-official | 同名 | DeepSeek V4.1 Flash（默认模型；三条重复通道已合并） | 思考、工具、看图 | 1M |
 | deepseek-v4-flash-volcengine | 同名 | DeepSeek V4 Flash 火山引擎通道 | 思考、工具（不能看图） | 1M |
 | hy4 | 同名 | 腾讯混元 Hy4 | 思考、工具、看图 | 1M |
 | hy4.1-flash | hy4-flash | 腾讯混元 Hy4.1 Flash（更快，2026-12-24 由 Hy4 Flash 升级） | 思考、工具、看图 | 1M |
@@ -84,13 +81,10 @@ appKey 和版本号可能会变。macOS 上重跑一次 `sh scripts/install-nati
 
 带「思考」的模型支持 low / high / max 三挡思考强度，在 magpie 的模型设置里选。
 
-### 名字里的「官方版 / 外部版 / 火山引擎」是什么意思
+### 名字里的「火山引擎」和通道合并
 
-这些词是上游槽位名自带的，Marvis 自己起的名字，不是我们加的：
-
-- **official（官方版）/ external（外部版）**：同一个 DeepSeek V4.1 Flash 的两条独立槽位（两条固定通道）。上游没公开说明两者的区别；实测两边行为一样 —— 都能看图、调工具、三挡思考强度，响应体里的 model 也还是槽位同名。选哪条都行，默认用 official。
+- **DeepSeek 通道合并（2026-12-24）**：`deepseek-v4.1-flash-official`、`deepseek-v4.1-flash-external`、`deepseek-v4-pro-official`（防降级）、`deepseek-v4-flash-official` 实测落点与能力一致，对外合成 `deepseek-v4.1-flash-official` 一条；老路由里写这些旧名字会自动归一到它。不同通道之间选哪条最快，交给 magpie 的路由策略，插件不再重复列条目也不自己测速。
 - **volcengine（火山引擎）**：名字里带 volcengine，指火山引擎通道。实测这条是纯文本（不能看图），支持思考、工具。
-- **antidowngrade（防降级）**：这个后缀是我们加的，上游槽位名是 `deepseek-v4-pro-official`。它固定服务 `deepseek-v4.1-flash-external`。有些账号会被服务端改路由、落到旧快照上；这个槽位是固定映射，不受影响，可以拿来兜底。
 - **HY-Vision-2.0-instruct / qwen3-vision**：视觉模型。`qwen3-vision` 这个名字是沿用社区叫法，上游响应里的模型名是 `server:279790`（模型自报 Qwen）。
 
 `hy4` 和 `hy4.1-flash` 是腾讯自己的模型。2026-12-24 腾讯云文档确认「Hy4 flash 已升级为 Hy4.1 flash，调用方式保持不变」：上游槽位仍是 `hy4-flash`，新名字直接传给上游会 4130001，所以插件显示名写成 `hy4.1-flash`、实际请求仍发 `hy4-flash`；老路由里写 `hy4-flash` 会自动归一到这个槽位。
