@@ -3,13 +3,13 @@
 > 每个版本一节，**一条一行**，说用户能感知的变化。
 > 格式与规矩见 [UPDATING.md](./UPDATING.md)。
 
-## 0.2.78 — 2026-12-24
+## 0.2.79 — 2026-12-24
 
-**改（合并重复的 DeepSeek V4.1 Flash 通道）**
+**修（纠正 0.2.78 的过度合并）+ 改（只合并真重复的一对）**
 
-- 实测 `deepseek-v4.1-flash-official`、`deepseek-v4.1-flash-external`、`deepseek-v4-pro-official`（防降级）、`deepseek-v4-flash-official` 落点与能力一致，对外目录合成 `deepseek-v4.1-flash-official` 一条，9 个模型减为 6 个
-- 旧名字与旧数字下标全部保留归一映射，用户老路由不打断；不同通道谁更快交给 magpie 的路由策略，插件不重复列条目、不自己测速（避免额外打上游增加 4100404 风险）
-- README 模型表与下标 / 别名测试同步
+- 0.2.78 把 V4.1 Flash 官方版、外部版/4pro 防降级、上一代 V4 Flash 揉成一条，是误判：实测这三者响应体里的模型名各不相同；本版恢复 `deepseek-v4.1-flash-official`（V4.1 官方版）、`deepseek-v4.1-flash-external`（V4.1 外部版，底层用固定防降级槽位 `deepseek-v4-pro-official`）、`deepseek-v4-flash-official`（上一代 V4 Flash）三条独立入口
+- `deepseek-v4-flash-official` 与 `deepseek-v4-flash-volcengine` 同为上一代 V4 Flash 但通道不同：实测前者能看图、后者纯文本，各自保留
+- 仅合并实测同一模型的 `deepseek-v4.1-flash-external-antidowngrade` 与 `deepseek-v4-pro-official`；对外目录 9 → 8 条，旧名字与下标全部保留归一映射
 
 ## 0.2.77 — 2026-12-24
 

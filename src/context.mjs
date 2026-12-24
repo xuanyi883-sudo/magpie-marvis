@@ -99,10 +99,12 @@ const TABLE = [
   //   auto 家族（main-auto / app-auto / file-auto / computer-auto / browser-auto /
   //   hy3-preview-agent / hy3-preview-agent-real）按账号改路由，实测落点会漂，
   //   所以不在目录里；老路由里写着的这些名字会自动改指向下面的实测槽位，见 LEGACY_SLOTS。
-  // 2026-12-24：V4.1 Flash 三条通道（official / external / pro-official 防降级）
-  // 实测落点相同、能力相同，对外合成一条；旧名字全部归一到 official，
-  // 实际发哪条由宿主 magpie 的路由策略决定，插件不再暴露重复条目。
   ["deepseek-v4.1-flash-official", "deepseek-v4.1-flash-official", 1_000_000, { reasoning: true, tools: true, vision: true, efforts: ["low", "high", "max"] }],
+  // 2026-12-24：与防降级槽位 deepseek-v4-pro-official 实测服务同一模型
+  //   （都是 deepseek-v4.1-flash-external），对外合成一条，apiId 用固定映射的
+  //   deepseek-v4-pro-official 保住防降级能力。
+  ["deepseek-v4-pro-official", "deepseek-v4.1-flash-external", 1_000_000, { reasoning: true, tools: true, vision: true, efforts: ["low", "high", "max"] }],
+  ["deepseek-v4-flash-official", "deepseek-v4-flash-official", 1_000_000, { reasoning: true, tools: true, vision: true, efforts: ["low", "high", "max"] }],
   ["deepseek-v4-flash-volcengine", "deepseek-v4-flash-volcengine", 1_000_000, { reasoning: true, tools: true, efforts: ["low", "high", "max"] }],
   ["hy4", "hy4", 1_000_000, { reasoning: true, tools: true, vision: true, efforts: ["low", "high", "max"] }],
   // 2026-12-24：腾讯云文档确认「Hy4 flash 已升级为 Hy4.1 flash，调用方式保持不变」，
@@ -128,28 +130,25 @@ const TABLE = [
  */
 const LEGACY_SLOTS = Object.freeze({
   "0": "deepseek-v4.1-flash-official",
-  "1": "deepseek-v4.1-flash-official",
+  "1": "deepseek-v4-pro-official",
   "2": "deepseek-v4-flash-volcengine",
   "3": "hy4-flash",
   "7": "hunyuan-turbos-vision",
   "main-auto": "deepseek-v4.1-flash-official",
   "app-auto": "deepseek-v4.1-flash-official",
-  "file-auto": "deepseek-v4.1-flash-official",
-  "computer-auto": "deepseek-v4.1-flash-official",
-  "browser-auto": "deepseek-v4.1-flash-official",
-  // 合并掉的重复 V4.1 Flash 通道 → 统一入口；老路由继续可用
-  "deepseek-v4.1-flash-external": "deepseek-v4.1-flash-official",
-  "deepseek-v4-pro-official": "deepseek-v4.1-flash-official",
+  "file-auto": "deepseek-v4-pro-official",
+  "computer-auto": "deepseek-v4-pro-official",
+  "browser-auto": "deepseek-v4-pro-official",
   "deepseek-v4-1-flash-261017": "deepseek-v4.1-flash-official",
-  "deepseek-v4-1-flash-261017-antidowngrade": "deepseek-v4.1-flash-official",
-  "deepseek-v4-pro-external": "deepseek-v4.1-flash-official",
+  "deepseek-v4.1-flash-external": "deepseek-v4-pro-official",
+  "deepseek-v4-1-flash-261017-antidowngrade": "deepseek-v4-pro-official",
+  "deepseek-v4-pro-external": "deepseek-v4-pro-official",
   "hy3-preview-agent": "deepseek-v4-flash-volcengine",
-  "deepseek-v4-flash-official": "deepseek-v4.1-flash-official",
   "hy3-preview-agent-real": "hy4-flash",
   "hy3": "hy4-flash",
   "deepseek-v4-flash-ga-260731": "deepseek-v4-flash-volcengine",
-  "deepseek-v4-pro-202606": "deepseek-v4.1-flash-official",
-  "deepseek-v4-1-flash-261017 (防降级)": "deepseek-v4.1-flash-official",
+  "deepseek-v4-pro-202606": "deepseek-v4-pro-official",
+  "deepseek-v4-1-flash-261017 (防降级)": "deepseek-v4-pro-official",
 })
 
 /**
@@ -290,7 +289,7 @@ export const SLOT_BY_DISPLAY = Object.freeze(
  */
 export function canonicalModelId(model) {
   const id = String(model ?? "")
-  return LEGACY_SLOTS[id] ?? MODEL_ALIASES[id] ?? LEGACY_DISPLAY_ALIASES[id] ?? SLOT_BY_DISPLAY[id] ?? id
+  return MODEL_ALIASES[id] ?? LEGACY_DISPLAY_ALIASES[id] ?? LEGACY_SLOTS[id] ?? SLOT_BY_DISPLAY[id] ?? id
 }
 
 /** 已确认会持续失败、必须在本地拦截的模型 ID；其他旧槽位仍由上游判定。 */
@@ -318,7 +317,7 @@ export function isUnavailableModel(model) {
  */
 export function displayModelId(model) {
   const id = String(model ?? "")
-  return DISPLAY_BY_SLOT[id] ?? DISPLAY_BY_SLOT[LEGACY_SLOTS[id]] ?? id
+  return DISPLAY_BY_SLOT[id] ?? id
 }
 
 /**

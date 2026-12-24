@@ -21,7 +21,7 @@ import test from "node:test"
 import assert from "node:assert/strict"
 
 import { loaderHook, DEFAULT_MODEL } from "../src/hooks/loader.mjs"
-import { DISPLAY_BY_SLOT, MODEL_ALIASES } from "../src/context.mjs"
+import { DISPLAY_BY_SLOT, MODEL_ALIASES, canonicalModelId } from "../src/context.mjs"
 
 const CHAT_URL = "https://yybadaccess.3g.qq.com/v1/chat/completions"
 
@@ -219,20 +219,20 @@ test("旧内部槽位 main-auto 仍被接受（兼容），并自动升级到新
   }
 })
 
-test("目录里 6 个槽位 / 显示名 / 新下标 8..13 全部放行（实测在跑的模型不许被闸掉）", async () => {
-  assert.equal(Object.keys(DISPLAY_BY_SLOT).length, 6)
+test("目录里 8 个槽位 / 显示名 / 新下标 8..15 全部放行（实测在跑的模型不许被闸掉）", async () => {
+  assert.equal(Object.keys(DISPLAY_BY_SLOT).length, 8)
   assert.equal(
     Object.keys(MODEL_ALIASES).length,
-    Object.keys(MODEL_ALIASES).length,
-    "6 个新下标 8..13 + 旧下标 0..3 与 7 + 旧名字",
+    28,
+    "8 个新下标 8..15 + 旧下标 0..3 与 7 + 旧名字",
   )
 
   const cases = []
   for (const [slot, display] of Object.entries(DISPLAY_BY_SLOT)) {
-    cases.push([slot, slot], [display, slot])
+    cases.push([slot, slot], [display, canonicalModelId(slot)])
   }
-  for (const [index, slot] of Object.entries(MODEL_ALIASES)) {
-    cases.push([index, slot])
+  for (const [index, alias] of Object.entries(MODEL_ALIASES)) {
+    cases.push([index, canonicalModelId(canonicalModelId(alias))])
   }
 
   for (const [model, expectedSlot] of cases) {
