@@ -46,7 +46,7 @@ const CATALOG = [
   "deepseek-v4.1-flash-external-antidowngrade",
   "deepseek-v4-flash-volcengine",
   "hy4",
-  "hy4-flash",
+  "hy4.1-flash",
   "qwen3-vision",
 ]
 
@@ -339,11 +339,13 @@ test("staticModels() / providerModels() 只列实测在跑的 8 个模型，且�
     "deepseek-v4-flash-official",
     "deepseek-v4-flash-volcengine",
     "hy4",
-    "hy4-flash",
   ]) {
     assert.equal(statics[name].apiId, name, `${name} 的 apiId 是它自己的上游槽位名`)
     assert.equal(providers[name].api.id, name, `${name} 的 api.id 是它自己的上游槽位名`)
   }
+  // hy4.1-flash 是显示名，上游槽位名仍是 hy4-flash（2026-12-24 升级后不变）
+  assert.equal(statics["hy4.1-flash"].apiId, "hy4-flash")
+  assert.equal(providers["hy4.1-flash"].api.id, "hy4-flash")
 })
 
 // ── 6. 用户字段优先 ──────────────────────────────────────────────
@@ -387,10 +389,11 @@ test("自定义显示名只去掉首尾空白，不退回模型 id", () => {
     hy3: { id: "hy3", name: "  我的模型  " },
   })
   assert.equal(merged["hy3"], undefined, "旧键不再留在目录里")
-  const entry = merged["hy4-flash"]
+  const entry = merged["hy4.1-flash"]
   assert.ok(entry, "旧键必须并进当前实测条目")
   assert.equal(entry.name, "我的模型", "自定义显示名保留，只去掉首尾空白")
-  assert.equal(entry.id, "hy4-flash", "id 是当前实测显示名")
+  assert.equal(entry.id, "hy4.1-flash", "id 是当前实测显示名")
+  assert.equal(entry.apiId, "hy4-flash", "apiId 仍是上游槽位名")
 })
 
 // ── 7. 首尾空白：归一 + 不泄漏槽位名（F1）────────────────────────

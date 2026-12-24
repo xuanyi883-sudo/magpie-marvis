@@ -107,7 +107,9 @@ const TABLE = [
   ["deepseek-v4-pro-official", "deepseek-v4.1-flash-external-antidowngrade", 1_000_000, { reasoning: true, tools: true, vision: true, efforts: ["low", "high", "max"] }],
   ["deepseek-v4-flash-volcengine", "deepseek-v4-flash-volcengine", 1_000_000, { reasoning: true, tools: true, efforts: ["low", "high", "max"] }],
   ["hy4", "hy4", 1_000_000, { reasoning: true, tools: true, vision: true, efforts: ["low", "high", "max"] }],
-  ["hy4-flash", "hy4-flash", 1_000_000, { reasoning: true, tools: true, vision: true, efforts: ["low", "high", "max"] }],
+  // 2026-12-24：腾讯云文档确认「Hy4 flash 已升级为 Hy4.1 flash，调用方式保持不变」，
+  // 上游槽位仍是 hy4-flash（新名字直接传会 4130001 无效模型id）；显示名跟上新版本。
+  ["hy4-flash", "hy4.1-flash", 1_000_000, { reasoning: true, tools: true, vision: true, efforts: ["low", "high", "max"] }],
   ["hunyuan-turbos-vision", "HY-Vision-2.0-instruct", 32_000, { vision: true }],
   // 2026-12-23 实测：venus-vision-llm 槽位真实存在 —— 能看图、能调工具、无思考；
   // 响应体 model 是内部号 server:279790（模型自报 Qwen）。显示名沿用其它实现的叫法 qwen3-vision。
