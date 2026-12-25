@@ -87,3 +87,26 @@ export function clearRiskCooldown(guid, qimei36) {
   delete state[key]
   writeState(state)
 }
+
+/**
+ * 设备级请求闸门：同一进程里所有账号共享，把发往上游的请求串行化并留间隔。
+ *
+ * 为什么需要：上游按 qimei36 判 4100404，而 magpie 的「测试全部模型」会在同一毫秒
+ * 并发打 8 个模型（2026-12-25 22:31:21 实测 8 发 / 0.267 秒）。冷却检查在并发时
+ * 全部读到「未冷却」，于是 8 发一起出网，第一发撞风控就把设备重新封上。
+ * 串行 + 间隔把瞬时突发压成平稳流量，配合宿主 maxRPM=20 防止再次触发设备级风控。
+ */
+export function createDeviceGate(minIntervalMs = 1000) {
+  let tail = 0
+  let chain = Promise.resolve()
+  return function schedule(fn) {
+    const run = chain.then(async () => {
+      const wait = tail + minIntervalMs - Date.now()
+      if (wait > 0) await new Promise((r) => setTimeout(r, wait))
+      tail = Date.now()
+      return fn()
+    })
+    chain = run.catch(() => {})
+    return run
+  }
+}
