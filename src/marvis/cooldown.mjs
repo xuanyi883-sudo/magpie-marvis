@@ -37,11 +37,17 @@ function writeState(state) {
   }
 }
 
+/**
+ * 冷却键。**上游按 qimei36 设备指纹判 4100404**，同一台机器的所有账号共用一枚，
+ * 所以只要拿得到真指纹就一律按 `qimei:` 记 —— 多账号共享同一条冷却，
+ * 一个账号冷却到期就放行、其余账号接着撞风控把封禁顶长的循环由此断掉。
+ * 没有指纹时才退回按 guid 记（仅供老测试 / 拿不到指纹的场景）。
+ */
 export function deviceKey(guid, qimei36) {
+  const q = String(qimei36 ?? "").trim()
+  if (q && /^[0-9a-f]{36}$/i.test(q)) return `qimei:${q.toLowerCase()}`
   const g = String(guid ?? "").trim()
   if (g) return `device:${g}`
-  const q = String(qimei36 ?? "").trim()
-  if (q) return `qimei:${q}`
   return "device:unknown"
 }
 
