@@ -18,7 +18,7 @@ import { llmHeaders, llmHeadersSigned } from "../marvis/protocol.mjs"
 import { qimei36Ready as nativeQimei36Ready, nativeFailReason } from "../marvis/fingerprint.mjs"
 import { normalizeTools } from "../marvis/tool-schema.mjs"
 import { InvalidImageError, normalizeMessages } from "../marvis/images.mjs"
-import { cooldownRemainingMs, recordRiskBlock, clearRiskCooldown } from "../marvis/cooldown.mjs"
+import { cooldownRemainingMs, recordRiskBlock, clearRiskCooldown, createDeviceGate } from "../marvis/cooldown.mjs"
 
 /**
  * 上游说「模型不行」的信号 —— 只收**模型级**的，映射成 404（搁置这个模型，不打死账号）。
@@ -385,6 +385,7 @@ function credsOf(auth) {
 }
 
 export function loaderHook(input, options = {}) {
+  const deviceGate = createDeviceGate()
   return async (getAuth) => {
     const auth = await getAuth()
     const creds = credsOf(auth)
@@ -411,6 +412,9 @@ export function loaderHook(input, options = {}) {
         // ⚠ 上游按 qimei36 设备指纹判定，必须传真指纹而不是 openid ——
         //   否则 5 个账号各记各的冷却，一个到期就发一发，轮流把同一枚指纹的封禁顶长。
         const deviceQimei = await qimei36Option().catch(() => "")
+        // 所有账号、所有模型共用一道闸门：先排队再检查冷却，避免同一毫秒并发
+        // 一起通过冷却检查、一起出网把设备打进 4100404（2026-12-25 22:31:21 实测）。
+        return deviceGate(async () => {
         const remaining = cooldownRemainingMs(creds.guid, deviceQimei)
         if (remaining > 0) {
           const waitMin = Math.ceil(remaining / 60_000)
@@ -643,6 +647,7 @@ export function loaderHook(input, options = {}) {
         return new Response(text || null, {
           status: response.status,
           headers: response.headers,
+        })
         })
       },
     }

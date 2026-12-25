@@ -13,7 +13,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 
 import { loaderHook } from "../src/hooks/loader.mjs"
-import { deviceKey } from "../src/marvis/cooldown.mjs"
+import { deviceKey, createDeviceGate } from "../src/marvis/cooldown.mjs"
 
 const CHAT_URL = "https://yybadaccess.3g.qq.com/v1/chat/completions"
 const QIMEI = "0123456789abcdef012345673000deadbeef"
@@ -80,4 +80,41 @@ test("5 个账号共用一枚指纹：命中一次 4100404 后其余账号零出
       globalThis.fetch = real
     }
   })
+})
+
+test("设备级闸门：并发 8 个模型不会同一瞬间一起出网", async () => {
+  await withCooldownFile(async () => {
+    const calls = []
+    const real = globalThis.fetch
+    globalThis.fetch = async (...args) => {
+      calls.push(Date.now())
+      return new Response(JSON.stringify({ ok: true }), { status: 200, headers: { "content-type": "application/json" } })
+    }
+    try {
+      const l = await loaderHook({}, {})(async () => authOf(0))
+      await Promise.all(
+        ["deepseek-v4.1-flash-official", "deepseek-v4.1-flash-external", "hy4", "hy4-flash", "HY-Vision-2.0-instruct", "qwen3-vision"].map((model) =>
+          l.fetch(CHAT_URL, {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ model, messages: [{ role: "user", content: "hi" }] }),
+          }),
+        ),
+      )
+      assert.equal(calls.length, 6)
+      const gaps = calls.slice(1).map((t, i) => t - calls[i])
+      assert.ok(Math.min(...gaps) >= 900, `相邻两次出网至少隔约 1 秒，实际最小 ${Math.min(...gaps)}ms`)
+    } finally {
+      globalThis.fetch = real
+    }
+  })
+})
+
+test("createDeviceGate：任一任务抛错不卡住后续排队", async () => {
+  const gate = createDeviceGate(0)
+  const out = await Promise.all([
+    gate(() => Promise.reject(new Error("boom"))).catch((e) => e.message),
+    gate(() => Promise.resolve("ok")),
+  ])
+  assert.deepEqual(out, ["boom", "ok"])
 })
