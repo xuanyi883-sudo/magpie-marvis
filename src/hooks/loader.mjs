@@ -408,7 +408,10 @@ export function loaderHook(input, options = {}) {
         }
 
         // 设备级风控冷却：命中后本地直接拒绝，不再让宿主跨账号重试放大。
-        const remaining = cooldownRemainingMs(creds.guid, creds.openid)
+        // ⚠ 上游按 qimei36 设备指纹判定，必须传真指纹而不是 openid ——
+        //   否则 5 个账号各记各的冷却，一个到期就发一发，轮流把同一枚指纹的封禁顶长。
+        const deviceQimei = await qimei36Option().catch(() => "")
+        const remaining = cooldownRemainingMs(creds.guid, deviceQimei)
         if (remaining > 0) {
           const waitMin = Math.ceil(remaining / 60_000)
           return errorResponse(
@@ -588,7 +591,7 @@ export function loaderHook(input, options = {}) {
         }
 
         if (response.ok) {
-          clearRiskCooldown(creds.guid, creds.openid)
+          clearRiskCooldown(creds.guid, deviceQimei)
           return normalizeStreaming(response)
         }
 
@@ -607,7 +610,7 @@ export function loaderHook(input, options = {}) {
         }
         if (RISK_BLOCK.test(text)) {
           // 上游明确风控：记录设备级冷却，本地 403 fail-fast，避免宿主跨账号重试放大。
-          const { remainingMs, persisted } = recordRiskBlock(creds.guid, creds.openid)
+          const { remainingMs, persisted } = recordRiskBlock(creds.guid, deviceQimei)
           const waitMin = Math.ceil(remainingMs / 60_000)
           return errorResponse(
             403,
