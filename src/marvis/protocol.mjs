@@ -239,6 +239,7 @@ export function llmHeadersSigned(acct, ctx = {}) {
     "originOpenID=" + openid,
   ].join("&")
   const uskey = mintUskey({ qimei36: qimei, busInfo, busId: BUS_ID, appKey: cfg.appKey })
+  console.log(`[marvis] uskey: ${uskey.length} 字符`)
   const ext = marvisExt(acct, { nonce, qimei36: qimei, uskey })
 
   return {

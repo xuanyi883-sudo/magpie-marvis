@@ -13,6 +13,7 @@
 - 修：`defaultEnvJson` 的 `"8"` 默认改用抓包父进程路径 `C:\\Windows\\sandbox_launcher.exe`（136 字节，不改代理），正常 `llmHeadersSigned` 默认就出 **544 字符**（此前默认 113 字节只有 504）
 - 验证：6 组抓包样本（real/empty_q36/zero_q36/short_q36/empty_businfo/long_busid）用 JS 实现逐字节一致，向量落在 `tests/uskey-vectors-544.json`；默认 544 与 524 等长度都直打上游返回 HTTP 200
 - 新增 `parseUskey()` 解码工具与 `tests/uskey-local.test.mjs` 的向量回归用例；`tests/mac-protocol.test.mjs` 改为按平台断言 appKey/busId
+- 日志：`llmHeadersSigned` 每次签完打一行 `[marvis] uskey: N 字符`（跟旧 0.2.57 的「官方 broker uskey」日志同一个位置，能直接看是不是 544）
 
 ## 0.2.82 — 2026-12-25
 
