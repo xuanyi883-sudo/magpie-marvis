@@ -3,6 +3,16 @@
 > 每个版本一节，**一条一行**，说用户能感知的变化。
 > 格式与规矩见 [UPDATING.md](./UPDATING.md)。
 
+## 0.2.83 — 2026-12-26
+
+**修（uskey 换成原生 544 格式算法，Linux 也能离线出票，不再依赖 Windows DLL）**
+
+- 病因：旧 `uskey.mjs` 是 MiraiHub PR #55 的 504 字符算法，头部 18 字节由 `dev18` 派生、TLV 固定 320 字节模板，且 `llmHeadersSigned` 把 `cfg.appKey` 当 `busId` 传进 TLV；上游 qimei.dll 5.1.4.2 实际用 busInfo 派生头部 X、TLV 变长，两者不匹配，Linux/无原生 Beacon 时容易被 4100404 风控
+- 修：`src/marvis/uskey.mjs` 重写为原生格式——头部 18 字节由 `busInfo` 经 MD5 交织 + RC4 流派生 `X` 再算 crc16；TLV 全字段变长（appKey 与 busId 分开存放）；G 前缀按 `esi` 动态长度并保证 8 字节对齐；AES-128-CBC + XTEA 链 + 自定义 base64 全部用 `node:crypto` 实现，纯 JS 无原生依赖
+- 修：`llmHeadersSigned` 改用固定 `busId=7800255`、`appKey` 取 `cfg.appKey`；`installedKeys` 在 Windows/Linux 统一读 `native/keys.json` 的 `win32` 节点，macOS 读顶层
+- 验证：6 组抓包样本（real/empty_q36/zero_q36/short_q36/empty_businfo/long_busid）用 JS 实现逐字节一致，向量落在 `tests/uskey-vectors-544.json`；默认 504 与 544 两种长度都直打上游返回 HTTP 200
+- 新增 `parseUskey()` 解码工具与 `tests/uskey-local.test.mjs` 的向量回归用例；`tests/mac-protocol.test.mjs` 改为按平台断言 appKey/busId
+
 ## 0.2.82 — 2026-12-25
 
 **修（设备级串行闸门，压掉同一瞬间的并发突发）**

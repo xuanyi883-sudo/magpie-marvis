@@ -14,7 +14,7 @@ import { createHash, randomUUID } from "node:crypto"
 import { readFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
-import { mintUskey, deriveQimei36, deriveDev18 } from "./uskey.mjs"
+import { mintUskey, deriveQimei36, BUS_ID } from "./uskey.mjs"
 import { ACCESS_KEY, BUSINESS_ID, CLIENT, BROWSER_UA, BASE } from "../context.mjs"
 import { uskeyOf, qimei36 } from "./fingerprint.mjs"
 
@@ -56,8 +56,8 @@ function installedKeys() {
     const file = join(HERE, "..", "..", "native", "keys.json")
     const parsed = JSON.parse(readFileSync(file, "utf8"))
     if (!parsed || typeof parsed !== "object") return {}
-    // Windows 用户用 native/win32/keys.json 里的值；macOS 用顶层
-    const platformKeys = process.platform === "win32" ? (parsed.win32 ?? {}) : parsed
+    // macOS 用顶层；Windows / Linux 用 win32 节点（对齐真实 MarvisAgent 协议）
+    const platformKeys = process.platform === "darwin" ? parsed : (parsed.win32 ?? parsed)
     return platformKeys
   } catch {
     return {}
@@ -227,7 +227,6 @@ export function llmHeadersSigned(acct, ctx = {}) {
 
   const accountKey = String(acct.openid ?? acct.guid ?? "")
   const qimei = String(ctx.qimei36 ?? deriveQimei36(accountKey))
-  const dev18 = deriveDev18(accountKey, qimei)
   const cfg = protocolConfig()
 
   const busInfo = [
@@ -239,7 +238,7 @@ export function llmHeadersSigned(acct, ctx = {}) {
     "nonce=" + nonce,
     "originOpenID=" + openid,
   ].join("&")
-  const uskey = mintUskey({ qimei36: qimei, busInfo, busId: cfg.appKey, dev18 })
+  const uskey = mintUskey({ qimei36: qimei, busInfo, busId: BUS_ID, appKey: cfg.appKey })
   const ext = marvisExt(acct, { nonce, qimei36: qimei, uskey })
 
   return {

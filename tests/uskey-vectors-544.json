@@ -1,0 +1,80 @@
+[
+  {
+    "name": "real",
+    "busId": "7800255",
+    "busInfo": "marvisAgentTag=main&marvisConversationID=conv_probe_0123456789abcdef0123456789abcdef&marvisResponseID=resp_probe_0123456789abcdef0123456789abcdef&marvisScene=agent_chat&model=app-auto&nonce=797d66e3-49ab-40f4-b662-1663e65ae1f9&originOpenID=0AE9C960C1435C9EF27264D2C88EE8F0",
+    "qimei36": "2a751f2538a2b8842733dcf730001e01a71a",
+    "qimei36_1": "2a751f2538a2b8842733dcf730001e01a71a",
+    "ts_ms": 1798214260253,
+    "rand8": "e571d3eda72b3e6e",
+    "fp15": "1798209863672cdef52a768d026580",
+    "envJson": "{\"1\":19,\"10\":0,\"11\":1,\"12\":0,\"13\":0,\"14\":\"127.0.0.1:7890\",\"15\":0,\"2\":1798209863,\"3\":3,\"4\":1,\"5\":0,\"6\":0,\"7\":0,\"8\":\"sandbox_launcher.exe\"}",
+    "prefix": "2c23be84e16cd6",
+    "expected": "CsDVDCEROQz2PT7mLPna7RuZF5KO9E2GSmwPwMDNvP0iqlA6LneV1Fe/zA8EuN7E6/fn30itPc+Q/fGMX5gIkzXbqbR812jc+WqxCGkjolW0vBKSvlWdHnHuAverNH2XNftzxyaxWBcursr5RHvrH2YoqJfJ+LWFBaGfYcHyXafxPAl2nACF2LcZ54yPw9nIOXTb2mzwWs/+KbA/6a+rBMgJJOVweDtrixUCkJEFO/hn86vud3UQR4vw5S5bVN/5Iv8HiRmHBbgCn4xaZaR+iQE9qYXLN0Unn0Kg0B5sGAZAKlYSMIMDkluSmqoJO6xZAriQqi06Od7RzJAIkB+G/FJvtZPu3PS5H7EJ10t0sQhsRGLjX12AqmDKfrZg/bZ8ULXBPLqVqPbdWXneJUKAY61DkNYqGZ6BdeyiOG+Cujvk0UvVq0ZKMKURJZwXTeDEXaWOOOBH7JAxn6Y4m0CPGuI+I3sZjAc5BrtuuPEGhfm3Na5DWkMROnw3inY/Pd6AvFGXMEWtEWvE/qo89J2Ea8SU1XnKnvMw"
+  },
+  {
+    "name": "empty_q36",
+    "busId": "7800255",
+    "busInfo": "marvisAgentTag=main&marvisConversationID=conv_probe_0123456789abcdef0123456789abcdef&marvisResponseID=resp_probe_0123456789abcdef0123456789abcdef&marvisScene=agent_chat&model=app-auto&nonce=797d66e3-49ab-40f4-b662-1663e65ae1f9&originOpenID=0AE9C960C1435C9EF27264D2C88EE8F0",
+    "qimei36": "2a751f2538a2b8842733dcf730001e01a71a",
+    "qimei36_1": "",
+    "ts_ms": 1798214260255,
+    "rand8": "318c200fc7b0a96c",
+    "fp15": "1798209863672cdef52a768d026580",
+    "envJson": "{\"1\":19,\"10\":0,\"11\":1,\"12\":0,\"13\":0,\"14\":\"127.0.0.1:7890\",\"15\":0,\"2\":1798209863,\"3\":3,\"4\":1,\"5\":0,\"6\":0,\"7\":0,\"8\":\"sandbox_launcher.exe\"}",
+    "prefix": "ae529049f1f1bbe9eb",
+    "expected": "CsDVDCEROQz2PT7mLPna7RuZF5KO9E2GBbeIIg8sh/CLyzZO8wpQy22ehNRGh3jMB8c7Av6a7hrqh3HdtPRLe1ONEhBjCTRmxklU6RfgDOGBa9TCYQR7rzOYDxBlKrn8L3zbw6Zozg7vG59h7X/MATG+ymBqhHgD5NxWkuhaXCMnsQVg91wlTcXZBN0mw0L/XGluLeFc9KYt5ABG02wahQaUwylvCeMBj39epMPQ2RfPJDQAfilRKWTc/bGAn5I/VoIB4k7kFu84qlnx63YOBxXuYgwO+d4PAXCE0HAd+7tUZWHwFEWOTP0TRqxBL/FPuNtFvm0W5giwpwsMGdjwkJahHniqoDZi3yB3PHJfOr8kQxzD75Pp8/xbHVX+NAWO8bg9DUIT4SO35JyFao/wus/cHaiZ8eFFoXov5wRhrxJ5TAzSD3UKTXw62oqSglmBv9xeKx6CS44ivmCBPr3AXr4N4zObmlexfrwuKuu19j/QIrfq0o9I26b42ISmxfdkWGf85K+iE8k="
+  },
+  {
+    "name": "zero_q36",
+    "busId": "7800255",
+    "busInfo": "marvisAgentTag=main&marvisConversationID=conv_probe_0123456789abcdef0123456789abcdef&marvisResponseID=resp_probe_0123456789abcdef0123456789abcdef&marvisScene=agent_chat&model=app-auto&nonce=797d66e3-49ab-40f4-b662-1663e65ae1f9&originOpenID=0AE9C960C1435C9EF27264D2C88EE8F0",
+    "qimei36": "2a751f2538a2b8842733dcf730001e01a71a",
+    "qimei36_1": "000000000000000000000000000000000000",
+    "ts_ms": 1798214260258,
+    "rand8": "d609702d79ea2b22",
+    "fp15": "1798209863672cdef52a768d026580",
+    "envJson": "{\"1\":19,\"10\":0,\"11\":1,\"12\":0,\"13\":0,\"14\":\"127.0.0.1:7890\",\"15\":0,\"2\":1798209863,\"3\":3,\"4\":1,\"5\":0,\"6\":0,\"7\":0,\"8\":\"sandbox_launcher.exe\"}",
+    "prefix": "b4a6db3c870c3e",
+    "expected": "CsDVDCEROQz2PT7mLPna7RuZF5KO9E2GeAHWZzi9me8rsDLSPWW2QS4rS9FgDplwXg/XpEsX1MeUD7o5hCfI1gPkKJoeRGEKweS9OnHNDF/KEgzxfUYNvOmQBK3SXOhauEjS6Qjn1McmRt88X9N1NM+2kvfxiIiM5XArNCmFdliwCl6RY2aCntmP3c4faqLJBZQzP/gABwoL1FCHUpMSEwVrrY9sjn6df2ETWTzeXWtuKKYEIoHt5r5V+DzdrvaNjLnCHlj+YwXcy7joGOMpeOocQMnBDjsKQFDDZLfRLGnFddVeokftAZLfbStYPzcsgxNjB2KoQ60YINI6IS7GUio6QnXwQhbPszo8ymC3BYsu9sB9ZLd3wpIrao0leiZo8bBatRqqFdCxQ5nxknXN91B32HxXVB9WvJ8vaDh5HmdnFEf1hsCTpihH3FqcDSblGDePC64cZKBmwx5G3nWFrCQcAAwrk2gyHIQKBSk0T3hwmjm9IViSLd5s9dgSmig1buPUT2+OdfbjJqycVdYhUfoCifV/Gcuv"
+  },
+  {
+    "name": "short_q36",
+    "busId": "7800255",
+    "busInfo": "marvisAgentTag=main&marvisConversationID=conv_probe_0123456789abcdef0123456789abcdef&marvisResponseID=resp_probe_0123456789abcdef0123456789abcdef&marvisScene=agent_chat&model=app-auto&nonce=797d66e3-49ab-40f4-b662-1663e65ae1f9&originOpenID=0AE9C960C1435C9EF27264D2C88EE8F0",
+    "qimei36": "2a751f2538a2b8842733dcf730001e01a71a",
+    "qimei36_1": "ab",
+    "ts_ms": 1798214260260,
+    "rand8": "92379d1df0c7a112",
+    "fp15": "1798209863672cdef52a768d026580",
+    "envJson": "{\"1\":19,\"10\":0,\"11\":1,\"12\":0,\"13\":0,\"14\":\"127.0.0.1:7890\",\"15\":0,\"2\":1798209863,\"3\":3,\"4\":1,\"5\":0,\"6\":0,\"7\":0,\"8\":\"sandbox_launcher.exe\"}",
+    "prefix": "9d245e0d1c06b747",
+    "expected": "CsDVDCEROQz2PT7mLPna7RuZF5KO9E2G3uAGxoiCWOHT2ChJa+At1zipRUdWp9td9Zfwst3YW8vHn8Hgys/nGVbN/AM/gS7gGfy9Jwhn/xl1nzutGhWgr4GntUOSsZSO32aIlzSL0JgYX30dm5XOCAaw8tmR+5ShYmm6p7O4bXGnHOOCzLm7ir9B56L24GuzNS5YgEbB6fpsUPi7vWa9ljota0TOFOmK96O43/KxqB169u9I7wHmfbR91x6opXiCiNEKiu7eATUe2qLAPOgGc5Ik+Xi+NOIw3v4XlU7nDKyobsnRvS+gSMRy/oF8Hq5u45mUOH36E8ekF8KopK2UVEB27mop4ZZTPjyuZf9ZzwQW54zAQIsoCFGYCwf1FRjbfv82TIWdSxRRcWmsCZWYpRdziYlBfW27M9/Rzfhp0S8fOGzXzhnkBj36CPvvJNoNddo3KdwnVldqRz+39w+VAR1KfUBQWLP5U4A/5j87x/ZmrSnJwq10xwQaLKYCoNmA3Iy901gRrfi="
+  },
+  {
+    "name": "empty_businfo",
+    "busId": "7800255",
+    "busInfo": "",
+    "qimei36": "2a751f2538a2b8842733dcf730001e01a71a",
+    "qimei36_1": "2a751f2538a2b8842733dcf730001e01a71a",
+    "ts_ms": 1798214260262,
+    "rand8": "eadbb3f87722d17b",
+    "fp15": "1798209863672cdef52a768d026580",
+    "envJson": "{\"1\":19,\"10\":0,\"11\":1,\"12\":0,\"13\":0,\"14\":\"127.0.0.1:7890\",\"15\":0,\"2\":1798209863,\"3\":3,\"4\":1,\"5\":0,\"6\":0,\"7\":0,\"8\":\"sandbox_launcher.exe\"}",
+    "prefix": "dcb3124dc843bb",
+    "expected": "CsDVDCERfOHeCS1+K0HKTX6CSHmqb1IeDTYr7gK2cm1IPSN+WXSVOuh1OIR1QJVmZwXCkQpUY38shvUefObHQYrAEY9Jv6QVNp1PL/344Wu+46sjTJz/YE7CE2cQ5GsR/BV0IBY73VnKGlOTWFBwMbzbF7Ckwh/CbC7RfYyd42HusDKbA9Mqglq7bi201136a9co0I+v4JsrESiH85SepRStxl9oCL8S1LUuK4d3EahOz1yQfz20EVIARwBOyfuimpURBhlu1b6oOLOBCvlmfSXzI6tSZRdhqWSaArOMygwppKeqRRZgmOIMIIbkPhPWTlavkskxbcg51VAaLfjC/PMCLKT6ayVjdKuCiy+jXy73CiC79iIJHWSd/jDFZlteBXcA1LMj8YiF8YuxR+byTsAkWSHexFUIZ/TvYqF5NthhXxyCpEGFKnUvUHN1IxiRbi1TrrDJwfCiF4AnQDVsPiouqzeP5VI2dR95f/g/FJ5f0JsfoSD34z+10Er4RWZZpExowQOnmRSLVyWXhbE7V+XBHm+5a9xS"
+  },
+  {
+    "name": "long_busid",
+    "busId": "780025500000000000",
+    "busInfo": "marvisAgentTag=main&marvisConversationID=conv_probe_0123456789abcdef0123456789abcdef&marvisResponseID=resp_probe_0123456789abcdef0123456789abcdef&marvisScene=agent_chat&model=app-auto&nonce=797d66e3-49ab-40f4-b662-1663e65ae1f9&originOpenID=0AE9C960C1435C9EF27264D2C88EE8F0",
+    "qimei36": "2a751f2538a2b8842733dcf730001e01a71a",
+    "qimei36_1": "2a751f2538a2b8842733dcf730001e01a71a",
+    "ts_ms": 1798214260264,
+    "rand8": "361b0d5063debc8b",
+    "fp15": "1798209863672cdef52a768d026580",
+    "envJson": "{\"1\":19,\"10\":0,\"11\":1,\"12\":0,\"13\":0,\"14\":\"127.0.0.1:7890\",\"15\":0,\"2\":1798209863,\"3\":3,\"4\":1,\"5\":0,\"6\":0,\"7\":0,\"8\":\"sandbox_launcher.exe\"}",
+    "prefix": "89a61f03",
+    "expected": "CsDVDCEROQz2PT7mLPna7RuZF5KO9E2GEYr46Y91uucSxgV2M6zy9NUFf3mCa9OKmr2sZ63/wwCWGFbTHpZQXCtNKBL5oJSgnWSEtERz/gg3kSGSoZs0lHvtKTUDmbb6J+l1zmKzMWDnF+CNVDzzzAKFZr7AdYpmG4VlsxWRU5akBijpUsRojK2AD/nISlcvCh/nGhUWkHzLDfF+9Q+FWXNCGPMoVB1xSMwtNY6RGZ+RtN16Gy9xEmNcnk45E5/6nWIRT7umdQl9jyNoU+vif5kZRFjREWzYMMpfQ1HrpZjoh8DdITkkvnp3Pk/YrYnqix1ysOHDe4lijpXA+oYd+OSZKXGBIQ7AabWRAAY5K7tyEWjpBa7zUF/CozWLiFrVkC8UTmhsOzVR8X95XNsBJfGqwqL5AP1KAKZRTFGbGLKouJF9dgJRRKNbLjy3mBCxmkAUd4UeVI3Pc/eVVf18zx5ELSFcwQusEt+mWleOb0Vr+a0yNGHXqFfPLmly+FgvSVouWCeliyDSRJ0QaXub+xHtsxV41oXx"
+  }
+]
