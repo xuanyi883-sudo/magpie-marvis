@@ -41,13 +41,17 @@ const MODEL_NAME = "103C_5335M7 HP OMEN"
 //                     "3":3,"4":1,"5":0,"6":0,"7":0,"8":"sandbox_launcher.exe"}
 //   fp15 = 1798209863672cdef52a768d026580
 // ts / rand8 每次随机；这两项是快照，两次出票一致。
-// "14" 不写死：取当前进程环境的 HTTPS_PROXY 的 host（plugin host 启动时带 HTTPS_PROXY）。
+// "14" 不写死：取当前进程环境里代理变量的 host（magpie 给 plugin host 的是
+// MAGPIE_https_proxy / MAGPIE_http_proxy / MAGPIE_all_proxy，普通 shell 是 HTTPS_PROXY）。
 const SNAPSHOT_ENV_SEC = 1798209863
 const SNAPSHOT_ENV_PARENT = "sandbox_launcher.exe"
 const SNAPSHOT_FP15 = Buffer.from("1798209863672cdef52a768d026580", "hex")
 
 function envProxy() {
-  for (const name of ["HTTPS_PROXY", "https_proxy", "HTTP_PROXY", "http_proxy", "ALL_PROXY", "all_proxy"]) {
+  for (const name of [
+    "MAGPIE_https_proxy", "MAGPIE_http_proxy", "MAGPIE_all_proxy",
+    "HTTPS_PROXY", "https_proxy", "HTTP_PROXY", "http_proxy", "ALL_PROXY", "all_proxy",
+  ]) {
     const raw = String(process.env[name] ?? "").trim()
     if (!raw) continue
     try {

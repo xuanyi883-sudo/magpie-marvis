@@ -65,25 +65,25 @@ test('parseUskey 能读回 TLV 原始字段', () => {
 })
 
 test('默认 envJson 对齐官方 broker 快照（137 字节）', () => {
-  const old = process.env.HTTPS_PROXY
-  process.env.HTTPS_PROXY = 'http://127.0.0.1:7890'
+  const old = process.env.MAGPIE_https_proxy
+  process.env.MAGPIE_https_proxy = 'http://127.0.0.1:7890'
   try {
     const env = defaultEnvJson(1798209863).toString('utf8')
     assert.equal(env.length, 137)
     assert.equal(env, '{"1":19,"10":0,"11":1,"12":0,"13":0,"14":"127.0.0.1:7890","15":0,"2":1798209863,"3":3,"4":1,"5":0,"6":0,"7":0,"8":"sandbox_launcher.exe"}')
   } finally {
-    if (old === undefined) delete process.env.HTTPS_PROXY
-    else process.env.HTTPS_PROXY = old
+    if (old === undefined) delete process.env.MAGPIE_https_proxy
+    else process.env.MAGPIE_https_proxy = old
   }
 })
 
-test('envJson 的 "14" 取当前进程 HTTPS_PROXY 的 host（不写死）', () => {
-  const old = process.env.HTTPS_PROXY
-  process.env.HTTPS_PROXY = 'http://10.0.0.9:8888'
+test('envJson 的 "14" 取当前进程 MAGPIE_https_proxy 的 host（不写死）', () => {
+  const old = process.env.MAGPIE_https_proxy
+  process.env.MAGPIE_https_proxy = 'http://10.0.0.9:8888'
   try {
     assert.ok(defaultEnvJson(1798209863).toString('utf8').includes('"14":"10.0.0.9:8888"'))
   } finally {
-    if (old === undefined) delete process.env.HTTPS_PROXY
-    else process.env.HTTPS_PROXY = old
+    if (old === undefined) delete process.env.MAGPIE_https_proxy
+    else process.env.MAGPIE_https_proxy = old
   }
 })
