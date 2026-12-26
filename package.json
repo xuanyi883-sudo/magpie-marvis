@@ -1,6 +1,6 @@
 {
   "name": "magpie-marvis",
-  "version": "0.2.85",
+  "version": "0.2.86",
   "description": "magpie / OpenCode provider plugin for Tencent Marvis: its DeepSeek V4 Pro/Flash, Claude Opus/Sonnet 4.6, GPT-5.4, Hy3 and HY Vision models through the Marvis model gateway \u2014 no API key to paste, sign in with QQ or WeChat.",
   "type": "module",
   "main": "./index.mjs",
@@ -74,14 +74,14 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/MYCF711/magpie-marvis.git"
+    "url": "git+https://github.com/xuanyi883-sudo/magpie-marvis.git"
   },
   "bugs": {
-    "url": "https://github.com/MYCF711/magpie-marvis/issues"
+    "url": "https://github.com/xuanyi883-sudo/magpie-marvis/issues"
   },
-  "homepage": "https://github.com/MYCF711/magpie-marvis#readme",
+  "homepage": "https://github.com/xuanyi883-sudo/magpie-marvis#readme",
   "optionsExample": {
-    "_\u8bf4\u660e": "\u9996\u884c\u515c\u5e95\uff1a\u88ab\u4e0a\u6e38\u5185\u5bb9\u8fc7\u6ee4\u62e6\u4e0b\u65f6\uff0c\u628a system \u9996\u884c\u6362\u6210\u4e0d\u542b\u4efb\u4f55 agent \u4ea7\u54c1\u540d\u7684\u53e5\u5b50\u91cd\u8bd5\u4e00\u6b21\u3002mode=off \u53ea\u8d70\u5185\u7f6e\u767d\u540d\u5355\uff1bblocked\uff08\u9ed8\u8ba4\uff09\u53ea\u5728\u88ab\u62e6\u540e\u515c\u5e95\uff1balways \u6bcf\u4e2a\u8bf7\u6c42\u90fd\u6362\u6210 text\u3002text \u7559\u7a7a = \u5185\u7f6e\u515c\u5e95\u53e5 You are a helpful assistant.",
+    "_\u8bf4\u660e": "\u9996\u884c\u515c\u5e95\uff1a\u88ab\u4e0a\u6e38\u5185\u5bb9\u8fc7\u6ee4\u62e6\u4e0b\u65f6\uff0c\u628a system \u9996\u884c\u6362\u6210\u4e0d\u542b\u4efb\u4f55 agent \u4ea7\u54c1\u540d\u7684\u53e5\u5b50\u91cd\u8bd5\u4e00\u6b21\u3002mode=off \u4e0d\u6539\u5199\uff1bblocked\uff08\u9ed8\u8ba4\uff09\u53ea\u5728\u88ab\u62e6\u540e\u515c\u5e95\uff1balways \u6bcf\u4e2a\u8bf7\u6c42\u90fd\u6362\u6210 text\u3002text \u7559\u7a7a = \u5185\u7f6e\u515c\u5e95\u53e5\u3002",
     "firstLine": {
       "mode": "blocked",
       "text": ""
