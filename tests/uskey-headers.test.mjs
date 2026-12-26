@@ -41,3 +41,15 @@ test('真 qimei36 参与签名，请求头与 TLV 使用同一个值', () => {
     JSON.parse(b['Ual-Access-MarvisExt']).uskey,
   )
 })
+
+test('正常 llmHeadersSigned 默认签出的 uskey 是 544 字符', () => {
+  const old = process.env.MAGPIE_https_proxy
+  process.env.MAGPIE_https_proxy = 'http://127.0.0.1:7890'
+  try {
+    const ext = JSON.parse(llmHeadersSigned(acct, ctx)['Ual-Access-MarvisExt'])
+    assert.equal(ext.uskey.length, 544, '默认 envJson 要按抓包完整版走 544，不是 504')
+  } finally {
+    if (old === undefined) delete process.env.MAGPIE_https_proxy
+    else process.env.MAGPIE_https_proxy = old
+  }
+})

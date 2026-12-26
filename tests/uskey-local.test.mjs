@@ -1,37 +1,89 @@
-// uskey 本地签名 —— 与 MiraiHub PR #55 参考实现逐字节对照
+// uskey 本地签名 —— 与 6 组真实抓包样本逐字节对照（原生格式，长度随 TLV 变化）
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mintUskey } from '../src/marvis/uskey.mjs'
+import { readFileSync } from 'node:fs'
+import { mintUskey, parseUskey, defaultEnvJson } from '../src/marvis/uskey.mjs'
 
-const FIX_Q = '0123456789abcdef012345673000deadbeef' // 合成夹具，不是真实设备
-const BUS = [
-  'marvisAgentTag=main&marvisConversationID=conv_' + 'a'.repeat(32),
-  '&marvisResponseID=11111111-2222-3333-4444-555555555555',
-  '&marvisScene=agent_chat&model=main-auto',
-  '&nonce=66666666-7777-8888-9999-aaaaaaaaaaaa',
-  '&originOpenID=' + '0'.repeat(32),
-].join('')
-// Python uskey_local.mint_uskey 用固定输入产出的参考值。
-const KAT = 'CsDVDCERCDEhO0RXZqdHpao9xP2v/sCRYVHyH0fNbYXTKK39fwIAqE1m5h3WiAuz+AylN7lXBUwleeqgCYPg9CVAKx7amqD28u5ZT55OPIy8LrXxRZXf1gW8nJYXcT0/OCHsCRaYAn6Fut4V3ryziwg3EzaUpSsyGzcXRXxbjMmIKj9TBXlB/sYUGptveAyYJWNWzPqrVOg2psyr5gHSfAz6g9FJdABgjsmJw/FDh964IZljjYLlOMsY5rC9BfggJ3RrgoiHVX9zhmNGzCFVTsI/PfeRY9jn9BRweHFVI+JdEO/4ykRBYM3Na//HGfdAGF/hWUi1ytsTyvy/o1L5cMd4kBc+Bau9taKR9fwH3YoBGL+Gk7SUqGVFlOX4VVffxzT8G8wPWIuax90IkMLvGs/UK5Bi4mWGrEB4FsF1Ii+mAUyjd1L8RZyMZ9sZQNXiSe7GsCN9TnpxosOTdXLHiQVuTUp9Ni9QELCmWOcsSjS1u4wzqovMUi=='
+const VECTORS = JSON.parse(readFileSync(new URL('./uskey-vectors-544.json', import.meta.url), 'utf8'))
 
-const fixed = { qimei36: FIX_Q, busInfo: BUS,
-  dev18: Buffer.from('00112233445566778899aabbccddeeff001122', 'hex').subarray(0, 18),
-  nowMs: 1700000000000, rnd8: Buffer.alloc(8), head8: Buffer.alloc(8),
-  blob: Buffer.concat([Buffer.from([0x17, 0, 0, 0, 0]), Buffer.alloc(10)]), anchorSec: 1700000000 }
+function vectorArgs(v, patch = {}) {
+  return {
+    busId: v.busId,
+    busInfo: v.busInfo,
+    qimei36: v.qimei36,
+    qimei36_1: v.qimei36_1,
+    nowMs: v.ts_ms,
+    tsSec: Math.floor(v.ts_ms / 1000),
+    rand8: Buffer.from(v.rand8, 'hex'),
+    fp15: Buffer.from(v.fp15, 'hex'),
+    envJson: v.envJson,
+    prefix: Buffer.from(v.prefix, 'hex'),
+    ...patch,
+  }
+}
 
-test('uskey 与 Python 参考实现逐字节一致（KAT）', () => {
-  const out = mintUskey(fixed)
-  assert.equal(out.length, 504)
-  assert.equal(out, KAT)
-})
+for (const v of VECTORS) {
+  test(`抓包向量逐字节一致：${v.name}`, () => {
+    const out = mintUskey(vectorArgs(v))
+    assert.equal(out, v.expected)
+    assert.equal(out.length, v.expected.length)
+  })
+}
+
+const BASE = VECTORS[0]
 
 test('model 改一个字符就改变签名', () => {
-  const a = mintUskey(fixed)
-  const b = mintUskey({ ...fixed, busInfo: fixed.busInfo.replace('model=main-auto', 'model=main-autp') })
+  const a = mintUskey(vectorArgs(BASE))
+  const b = mintUskey(vectorArgs(BASE, {
+    busInfo: BASE.busInfo.replace('model=app-auto', 'model=app-autp'),
+  }))
   assert.notEqual(a, b)
 })
 
 test('nonce 不复用时签名不同', () => {
-  const a = mintUskey({ ...fixed, busInfo: fixed.busInfo.replace('nonce=66666666', 'nonce=66666667') })
-  assert.notEqual(a, mintUskey(fixed))
+  const a = mintUskey(vectorArgs(BASE))
+  const b = mintUskey(vectorArgs(BASE, {
+    busInfo: BASE.busInfo.replace('nonce=797d66e3', 'nonce=797d66e4'),
+  }))
+  assert.notEqual(a, b)
+})
+
+test('parseUskey 能读回 TLV 原始字段', () => {
+  const { tlv, g } = parseUskey(BASE.expected)
+  assert.equal(g.length % 8, 0)
+  assert.equal(tlv.subarray(0, 4).toString('hex'), '00000459')
+  let p = 4
+  const read = () => {
+    const len = tlv.readUInt16BE(p)
+    const val = tlv.subarray(p + 2, p + 2 + len)
+    p += 2 + len
+    return val.toString('utf8')
+  }
+  assert.equal(read(), '0WIN06Y06DKV1IUQ')
+  assert.equal(read(), '1.60.38.12')
+  assert.equal(read(), BASE.busId)
+})
+
+test('默认 envJson 对齐官方 broker 快照（137 字节）', () => {
+  const old = process.env.MAGPIE_https_proxy
+  process.env.MAGPIE_https_proxy = 'http://127.0.0.1:7890'
+  try {
+    const env = defaultEnvJson(1798209863).toString('utf8')
+    assert.equal(env.length, 137)
+    assert.equal(env, '{"1":19,"10":0,"11":1,"12":0,"13":0,"14":"127.0.0.1:7890","15":0,"2":1798209863,"3":3,"4":1,"5":0,"6":0,"7":0,"8":"sandbox_launcher.exe"}')
+  } finally {
+    if (old === undefined) delete process.env.MAGPIE_https_proxy
+    else process.env.MAGPIE_https_proxy = old
+  }
+})
+
+test('envJson 的 "14" 取当前进程 MAGPIE_https_proxy 的 host（不写死）', () => {
+  const old = process.env.MAGPIE_https_proxy
+  process.env.MAGPIE_https_proxy = 'http://10.0.0.9:8888'
+  try {
+    assert.ok(defaultEnvJson(1798209863).toString('utf8').includes('"14":"10.0.0.9:8888"'))
+  } finally {
+    if (old === undefined) delete process.env.MAGPIE_https_proxy
+    else process.env.MAGPIE_https_proxy = old
+  }
 })
