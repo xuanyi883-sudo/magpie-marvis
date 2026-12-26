@@ -39,6 +39,8 @@ const PROTOCOL = process.platform === "darwin" ? {
   stainlessOS: "Darwin",
 } : {
   appKey: "0WIN06Y06DKV1IUQ",
+  // Windows 版本对齐 pigman18 2026-12-25 实测：Application 1.60.3800.108 /
+  // MarvisAgent 1.60.3800.870；实际随本机客户端日志与安装目录再动态覆盖。
   clientVersion: "1.60.3800.870",
   platformVersion: "1.60.3800.92",
   osVersion: "Windows-10-10.0.26200",

@@ -7,7 +7,8 @@
   "gatewayComponentVersion": "1.0.0.10271",
   "win32": {
     "appKey": "0WIN06Y06DKV1IUQ",
-    "clientVersion": "1.60.3800.108",
-    "platformVersion": "1.60.3800.108"
+    "clientVersion": "1.60.3800.870",
+    "platformVersion": "1.60.3800.92",
+    "applicationVersion": "1.60.3800.108"
   }
 }
