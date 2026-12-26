@@ -7,7 +7,7 @@
 //   每次都要把读到的 opts 展开再写回，否则会把别的键抹掉。只在按「保存」时写一次。
 
 (async () => {
-  const FALLBACK = "You are a helpful assistant."
+  const FALLBACK = "You are Marvis, Tencent's AI assistant."
   const $ = (id) => document.getElementById(id)
   const row = $("value")
   const dlg = $("dlg")

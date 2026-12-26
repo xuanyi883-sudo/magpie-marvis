@@ -43,8 +43,10 @@ const APP_VERSION_WIN = "1.60.3300.408"
 /** uskey 的字节长度 */
 export const USKEY_BYTES = 376
 
-/** Windows 的 appVersion —— 从 native/keys.json 的 win32 节点读；没有就用内置默认 */
+/** Windows 的 appVersion —— 本机客户端版本优先，其次 native/keys.json，最后内置默认 */
 function winAppVersion() {
+  const installed = protocolConfig().clientVersion
+  if (installed && installed !== "1.60.3800.870") return installed
   try {
     const file = join(NATIVE_DIR, "keys.json")
     const parsed = JSON.parse(readFileSync(file, "utf8"))

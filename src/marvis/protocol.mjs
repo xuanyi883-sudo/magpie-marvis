@@ -17,6 +17,7 @@ import { fileURLToPath } from "node:url"
 import { mintUskey, deriveQimei36, BUS_ID } from "./uskey.mjs"
 import { ACCESS_KEY, BUSINESS_ID, CLIENT, BROWSER_UA, BASE } from "../context.mjs"
 import { uskeyOf, qimei36 } from "./fingerprint.mjs"
+import { installedClientVersions } from "./client-version.mjs"
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 
@@ -39,6 +40,8 @@ const PROTOCOL = process.platform === "darwin" ? {
   stainlessOS: "Darwin",
 } : {
   appKey: "0WIN06Y06DKV1IUQ",
+  // Windows 版本对齐 pigman18 2026-12-25 实测：Application 1.60.3800.108 /
+  // MarvisAgent 1.60.3800.870；实际随本机客户端日志与安装目录再动态覆盖。
   clientVersion: "1.60.3800.870",
   platformVersion: "1.60.3800.92",
   osVersion: "Windows-10-10.0.26200",
@@ -69,13 +72,23 @@ function envOr(name, fallback) {
   return value ? String(value) : fallback
 }
 
+let cachedInstalled = null
+
 export function protocolConfig() {
   const keys = installedKeys()
+  // 本机客户端实测版本优先于 keys.json 里的默认值；环境变量最高优先。
+  if (!cachedInstalled) cachedInstalled = installedClientVersions()
   return {
     ...PROTOCOL,
     appKey: envOr("MARVIS_QIMEI_APPKEY", keys.appKey ?? PROTOCOL.appKey),
-    clientVersion: envOr("MARVIS_CLIENT_VERSION", keys.clientVersion ?? PROTOCOL.clientVersion),
-    platformVersion: envOr("MARVIS_PLATFORM_VERSION", keys.platformVersion ?? PROTOCOL.platformVersion),
+    clientVersion: envOr(
+      "MARVIS_CLIENT_VERSION",
+      cachedInstalled.clientVersion || keys.clientVersion || PROTOCOL.clientVersion,
+    ),
+    platformVersion: envOr(
+      "MARVIS_PLATFORM_VERSION",
+      cachedInstalled.platformVersion || keys.platformVersion || PROTOCOL.platformVersion,
+    ),
     osVersion: envOr("MARVIS_OS_VERSION", PROTOCOL.osVersion),
   }
 }

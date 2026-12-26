@@ -3,7 +3,7 @@
 > 每个版本一节，**一条一行**，说用户能感知的变化。
 > 格式与规矩见 [UPDATING.md](./UPDATING.md)。
 
-## 0.2.83 — 2026-12-26
+## 0.2.88 — 2026-12-26
 
 **修（uskey 换成原生 544 格式算法，Linux 也能离线出票，不再依赖 Windows DLL）**
 
@@ -15,6 +15,45 @@
 - 验证：6 组抓包样本（real/empty_q36/zero_q36/short_q36/empty_businfo/long_busid）用 JS 实现逐字节一致，向量落在 `tests/uskey-vectors-544.json`；默认 544 与 524 等长度都直打上游返回 HTTP 200
 - 新增 `parseUskey()` 解码工具与 `tests/uskey-local.test.mjs` 的向量回归用例；`tests/mac-protocol.test.mjs` 改为按平台断言 appKey/busId
 - 日志：`llmHeadersSigned` 每次签完打一行 `[marvis] uskey: N 字符`（跟旧 0.2.57 的「官方 broker uskey」日志同一个位置，能直接看是不是 544）
+
+## 0.2.87 — 2026-12-26
+
+**修（Windows 自动读版本更可靠）**
+
+- 安装根目录优先从 Windows 卸载项 `DisplayIcon` 反推（静默升级不改路径），再扫常见路径与 `MARVIS_CLIENT_ROOT`
+- `Application\<版本>\` 按版本号数字大小选最高版本，不再按目录 mtime（静默升级可能改旧目录时间）
+- README 里补上 Windows 实际路径示例
+
+## 0.2.86 — 2026-12-26
+
+**改（清理上一手作者留下的过期信息）**
+
+- `package.json` 的 repository / bugs / homepage 改回本仓库 `xuanyi883-sudo/magpie-marvis`；选项说明与面板里的旧兜底句同步为当前实际值
+- 内容过滤诊断的报错入口从上一位作者的 QQ 群改为本仓库 issue
+- 关闭已由 PR #17 解决的旧 PR #16
+
+## 0.2.85 — 2026-12-26
+
+**改（运行时自动读本机客户端版本）**
+
+- 新增 `src/marvis/client-version.mjs`：Windows 从 `%TEMP%/Tencent/Marvis/logs/MarvisHost.log` 等日志读最后一个 `clientVersion`，从安装目录 `Application\<版本>\` 读最近更新的平台版本；macOS 从 `Contents/Resources/build.json` 读
+- 优先级：环境变量 > 本机客户端实测版本 > `native/keys.json` 默认值；官方客户端静默升级后插件自动跟上，不用再手动同步版本号
+- 新增 `tests/client-version.test.mjs` 两条用例
+
+## 0.2.84 — 2026-12-26
+
+**改（同步 Windows 客户端版本）**
+
+- `native/keys.json` 的 `win32` 节点与 `src/marvis/protocol.mjs`、`scripts/win-native-diag.mjs` 对齐 2026-12-25 实测值：`clientVersion 1.60.3800.870`（Agent）、`platformVersion 1.60.3800.92`、`applicationVersion 1.60.3800.108`
+- README 补上 Windows 版本说明与环境变量覆盖方式
+
+## 0.2.83 — 2026-12-26
+
+**改（对齐 pigman18 的退避轮次保留）+ 文档（风控与实测说明）**
+
+- 冷却到期后 2 小时内再触发 4100404，退避轮次继续往上走（10 → 20 → 40 → 80 → 120），不再每次从 10 分钟重来；超过 2 小时窗口才归零
+- 新增 `FIX-4100404.md`：请求形状、真指纹与 uskey、4100404 触发条件、实测案例与排错顺序
+- 新增 `tests/cooldown-backoff.test.mjs` 两条保留窗口用例
 
 ## 0.2.82 — 2026-12-25
 
@@ -923,3 +962,4 @@
   现在优先从**同一段内存**里取 `guid=`
 - 去掉 `--disable-blink-features=AutomationControlled`（Edge 会弹「不受支持的命令行标记」警告条），
   改用 CDP `Page.addScriptToEvaluateOnNewDocument` 抹掉 `navigator.webdriver`
+
