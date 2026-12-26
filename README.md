@@ -2,7 +2,7 @@
 
 把腾讯 Marvis 的模型接进 [magpie](https://usemagpie.ai) 的非官方供应商插件。不用 API key，用 QQ 或微信登录。
 
-本仓库基于 [MYCF711/magpie-marvis](https://github.com/MYCF711/magpie-marvis)，上游已停更。Marvis 是腾讯的产品，本插件与腾讯无关。
+本仓库基于 [MYCF711/magpie-marvis](https://github.com/MYCF711/magpie-marvis)（上游已停更）继续维护。Marvis 是腾讯的产品，本插件与腾讯无关。
 
 ## 安装
 
