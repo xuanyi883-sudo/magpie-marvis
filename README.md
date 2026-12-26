@@ -52,6 +52,8 @@ Windows 版用的是另一套 SDK（`beacon_napi.node` + `qimei.dll` + `beacon_s
 
 appKey 和版本号可能会变。macOS 上重跑一次 `sh scripts/install-native.sh` 即可：它从官方安装包读三处并同步到 `native/`，不用改代码。`src/marvis/protocol.mjs` 和 `src/marvis/fingerprint.mjs` 优先读 `native/keys.json`，没有该文件才退回内置默认值。
 
+Windows 版本对齐 2026-12-25 实测值：`Application 1.60.3800.108` / `MarvisAgent 1.60.3800.870` / `MarvisHost 1.60.3800.89`，`native/keys.json` 的 `win32` 节点已同步；环境变量 `MARVIS_CLIENT_VERSION` / `MARVIS_PLATFORM_VERSION` 可随时覆盖。
+
 ### 配置文件（备用）
 
 没有原生 SDK 时，把一枚**官方客户端算出来的**真指纹写进 `~/.config/magpie-trae/marvis-qimei.json`：

@@ -17,7 +17,7 @@ const mod = createRequire(import.meta.url)(join(dir, "beacon_napi.node"))
 console.log("exports:", Object.keys(mod).join(","))
 console.log("typeof getQimei:", typeof mod.getQimei, "typeof getUskey:", typeof mod.getUskey)
 
-const initCode = mod.init({ appKey: "0WIN06Y06DKV1IUQ", appVersion: "1.60.3800.108" })
+const initCode = mod.init({ appKey: "0WIN06Y06DKV1IUQ", appVersion: "1.60.3800.870" })
 console.log("init ->", initCode)
 
 for (let i = 0; i < 20; i++) {

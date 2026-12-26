@@ -3,6 +3,13 @@
 > 每个版本一节，**一条一行**，说用户能感知的变化。
 > 格式与规矩见 [UPDATING.md](./UPDATING.md)。
 
+## 0.2.84 — 2026-12-26
+
+**改（同步 Windows 客户端版本）**
+
+- `native/keys.json` 的 `win32` 节点与 `src/marvis/protocol.mjs`、`scripts/win-native-diag.mjs` 对齐 2026-12-25 实测值：`clientVersion 1.60.3800.870`（Agent）、`platformVersion 1.60.3800.92`、`applicationVersion 1.60.3800.108`
+- README 补上 Windows 版本说明与环境变量覆盖方式
+
 ## 0.2.83 — 2026-12-26
 
 **改（对齐 pigman18 的退避轮次保留）+ 文档（风控与实测说明）**
