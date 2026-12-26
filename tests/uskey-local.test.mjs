@@ -2,7 +2,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { mintUskey, parseUskey } from '../src/marvis/uskey.mjs'
+import { mintUskey, parseUskey, defaultEnvJson } from '../src/marvis/uskey.mjs'
 
 const VECTORS = JSON.parse(readFileSync(new URL('./uskey-vectors-544.json', import.meta.url), 'utf8'))
 
@@ -62,4 +62,10 @@ test('parseUskey 能读回 TLV 原始字段', () => {
   assert.equal(read(), '0WIN06Y06DKV1IUQ')
   assert.equal(read(), '1.60.38.12')
   assert.equal(read(), BASE.busId)
+})
+
+test('默认 envJson 对齐官方 broker 快照（137 字节）', () => {
+  const env = defaultEnvJson(1798209863).toString('utf8')
+  assert.equal(env.length, 137)
+  assert.equal(env, '{"1":19,"10":0,"11":1,"12":0,"13":0,"14":"127.0.0.1:7890","15":0,"2":1798209863,"3":3,"4":1,"5":0,"6":0,"7":0,"8":"sandbox_launcher.exe"}')
 })

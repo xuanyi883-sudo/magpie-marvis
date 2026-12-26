@@ -36,10 +36,15 @@ const QVER = "5.1.4.2"
 const PROC_NAME = "MarvisAgent.exe"
 const MODEL_NAME = "103C_5335M7 HP OMEN"
 
-// 正常请求的 envJson 默认值：只把 "8"（父进程名）换成抓包那份的 Windows 路径形式。
-// 不写死代理（"14" 保持空）。这个值让 113 字节的默认 envJson 变成 136 字节，
-// TLV 长度走到 544 字符的档位（113 字节时只有 504）。
-const ENV_PARENT = "C:\\Windows\\sandbox_launcher.exe"
+// 官方 MarvisAgent broker 两次出票里不变的设备快照（同 busInfo）：
+//   envJson 137 字节：{"1":19,...,"14":"127.0.0.1:7890","15":0,"2":1798209863,
+//                     "3":3,"4":1,"5":0,"6":0,"7":0,"8":"sandbox_launcher.exe"}
+//   fp15 = 1798209863672cdef52a768d026580
+// ts / rand8 每次随机；这两项是快照，两次出票一致。
+const SNAPSHOT_ENV_SEC = 1798209863
+const SNAPSHOT_ENV_PROXY = "127.0.0.1:7890"
+const SNAPSHOT_ENV_PARENT = "sandbox_launcher.exe"
+const SNAPSHOT_FP15 = Buffer.from("1798209863672cdef52a768d026580", "hex")
 
 export { BUS_ID, APP_KEY, APP_VER }
 
@@ -161,8 +166,8 @@ function bcdSeconds(sec) {
   return Buffer.from(Array.from({ length: 5 }, (_, i) => (Number(s[i * 2]) << 4) | Number(s[i * 2 + 1])))
 }
 
-/** 与抓包一致的 113/137 字节环境 JSON（键按字符串字典序）。 */
-export function defaultEnvJson(sec, { proxy = "", parent = ENV_PARENT, count = 19 } = {}) {
+/** 与官方快照一致的 137 字节环境 JSON（键按字符串字典序）。 */
+export function defaultEnvJson(sec, { proxy = SNAPSHOT_ENV_PROXY, parent = SNAPSHOT_ENV_PARENT, count = 19 } = {}) {
   const text =
     `{"1":${count},"10":0,"11":1,"12":0,"13":0,"14":${JSON.stringify(proxy)},"15":0,` +
     `"2":${Math.trunc(sec)},"3":3,"4":1,"5":0,"6":0,"7":0,"8":${JSON.stringify(parent)}}`
@@ -266,8 +271,8 @@ export function mintUskey({
   rnd8,
   fp15,
   envJson,
-  proxy = "",
-  parent = ENV_PARENT,
+  proxy = SNAPSHOT_ENV_PROXY,
+  parent = SNAPSHOT_ENV_PARENT,
   weekCount = 19,
   proc = PROC_NAME,
   model = MODEL_NAME,
@@ -280,11 +285,11 @@ export function mintUskey({
   const sec = tsSec ?? anchorSec ?? Math.floor(ts / 1000)
   const rand = rand8 ?? rnd8 ?? randomBytes(8)
   if (rand.length !== 8) throw new Error(`rand8 必须是 8 字节，收到 ${rand.length}`)
-  const fp = fp15 ?? Buffer.concat([bcdSeconds(sec), randomBytes(10)])
+  const fp = fp15 ?? Buffer.from(SNAPSHOT_FP15)
   if (fp.length !== 15) throw new Error(`fp15 必须是 15 字节，收到 ${fp.length}`)
   const env =
     envJson === undefined
-      ? defaultEnvJson(sec, { proxy, parent, count: weekCount })
+      ? defaultEnvJson(SNAPSHOT_ENV_SEC, { proxy, parent, count: weekCount })
       : Buffer.isBuffer(envJson)
         ? envJson
         : Buffer.from(String(envJson), "utf8")
