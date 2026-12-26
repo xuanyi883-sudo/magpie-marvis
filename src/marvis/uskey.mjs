@@ -36,6 +36,12 @@ const QVER = "5.1.4.2"
 const PROC_NAME = "MarvisAgent.exe"
 const MODEL_NAME = "103C_5335M7 HP OMEN"
 
+// 正常请求的 envJson 默认值：对齐完整抓包那份（137 字节）。
+// "14" 是本地代理、 "8" 是父进程名；这两个字段从 113 字节的默认值补到 137 字节，
+// TLV 长度随之走到 544 字符的档位（少了它们就只有 504）。
+const ENV_PROXY = "127.0.0.1:7890"
+const ENV_PARENT = "sandbox_launcher.exe"
+
 export { BUS_ID, APP_KEY, APP_VER }
 
 const CRC_TABLE = (() => {
@@ -157,7 +163,7 @@ function bcdSeconds(sec) {
 }
 
 /** 与抓包一致的 113/137 字节环境 JSON（键按字符串字典序）。 */
-export function defaultEnvJson(sec, { proxy = "", parent = "Marvis.exe", count = 19 } = {}) {
+export function defaultEnvJson(sec, { proxy = ENV_PROXY, parent = ENV_PARENT, count = 19 } = {}) {
   const text =
     `{"1":${count},"10":0,"11":1,"12":0,"13":0,"14":${JSON.stringify(proxy)},"15":0,` +
     `"2":${Math.trunc(sec)},"3":3,"4":1,"5":0,"6":0,"7":0,"8":${JSON.stringify(parent)}}`
@@ -261,8 +267,8 @@ export function mintUskey({
   rnd8,
   fp15,
   envJson,
-  proxy = "",
-  parent = "Marvis.exe",
+  proxy = ENV_PROXY,
+  parent = ENV_PARENT,
   weekCount = 19,
   proc = PROC_NAME,
   model = MODEL_NAME,

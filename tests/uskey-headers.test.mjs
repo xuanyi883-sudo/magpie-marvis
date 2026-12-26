@@ -41,3 +41,8 @@ test('真 qimei36 参与签名，请求头与 TLV 使用同一个值', () => {
     JSON.parse(b['Ual-Access-MarvisExt']).uskey,
   )
 })
+
+test('正常 llmHeadersSigned 默认签出的 uskey 是 544 字符', () => {
+  const ext = JSON.parse(llmHeadersSigned(acct, ctx)['Ual-Access-MarvisExt'])
+  assert.equal(ext.uskey.length, 544, '默认 envJson 要按抓包完整版走 544，不是 504')
+})
