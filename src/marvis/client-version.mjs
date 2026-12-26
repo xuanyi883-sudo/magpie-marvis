@@ -11,8 +11,9 @@
 //   · clientPlatformVersion ← 安装目录 Application\<版本>\ 里最新的版本目录
 // macOS 读取 Resources/build.json 的 version。
 
-import { existsSync, readFileSync, readdirSync, statSync } from "node:fs"
-import { join } from "node:path"
+import { execFileSync } from "node:child_process"
+import { existsSync, readFileSync, readdirSync } from "node:fs"
+import { dirname, join } from "node:path"
 
 const VERSION_RE = /^\d+(?:\.\d+){2,}$/
 const WIN_LOG_CANDIDATES = () => [
@@ -64,28 +65,72 @@ function winClientVersionFromLogs() {
   return ""
 }
 
-/** 安装目录 Application\<版本>\ 里最近更新的版本目录 */
+/** 从 Windows 卸载项 DisplayIcon 反推安装根目录；静默升级不会改这个路径 */
+let registryRootsCache = null
+function winRegistryRoots() {
+  if (registryRootsCache) return registryRootsCache
+  if (process.platform !== "win32") {
+    registryRootsCache = []
+    return registryRootsCache
+  }
+  const keys = [
+    "HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Marvis",
+    "HKLM\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Marvis",
+    "HKCU\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Marvis",
+  ]
+  const roots = new Set()
+  for (const key of keys) {
+    try {
+      const out = execFileSync("reg", ["query", key, "/v", "DisplayIcon"], {
+        encoding: "utf8",
+        windowsHide: true,
+        timeout: 3000,
+      })
+      const match = /DisplayIcon\s+REG_SZ\s+(.+)/i.exec(out)
+      if (!match) continue
+      const icon = match[1].trim().replace(/^"|"$/g, "").replace(/,\d+$/, "")
+      const idx = icon.toLowerCase().lastIndexOf("\\application\\")
+      roots.add(idx > 0 ? icon.slice(0, idx) : dirname(icon))
+    } catch {
+      /* 没有这个卸载项就跳过 */
+    }
+  }
+  registryRootsCache = [...roots]
+  return registryRootsCache
+}
+
+/** 版本号按数字段比较，避免 1.60.3800.100 排在 1.60.3800.92 前面 */
+function versionParts(v) {
+  return v.split(".").map((p) => (/^\d+$/.test(p) ? Number(p) : -1))
+}
+
+function compareVersions(a, b) {
+  const pa = versionParts(a)
+  const pb = versionParts(b)
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    const d = (pa[i] ?? -1) - (pb[i] ?? -1)
+    if (d !== 0) return d
+  }
+  return 0
+}
+
+/** 安装目录 Application\<版本>\ 里版本号最高的目录（不按 mtime，静默升级可能改旧目录时间） */
 function winPlatformVersionFromInstall() {
-  const candidates = []
-  for (const root of WIN_CLIENT_ROOTS()) {
+  const roots = [...winRegistryRoots(), ...WIN_CLIENT_ROOTS()]
+  let best = ""
+  for (const root of roots) {
     try {
       const appDir = join(root, "Application")
       if (!existsSync(appDir)) continue
       for (const name of readdirSync(appDir)) {
         if (!validVersion(name)) continue
-        const full = join(appDir, name)
-        try {
-          candidates.push({ name, mtime: statSync(full).mtimeMs })
-        } catch {
-          /* 目录不可读就跳过 */
-        }
+        if (!best || compareVersions(name, best) > 0) best = name
       }
     } catch {
       /* 安装目录不存在或不可读 */
     }
   }
-  candidates.sort((a, b) => b.mtime - a.mtime)
-  return candidates[0]?.name ?? ""
+  return best
 }
 
 /**

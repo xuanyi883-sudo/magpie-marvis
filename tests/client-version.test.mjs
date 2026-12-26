@@ -26,7 +26,7 @@ test("installedClientVersions：macOS 读 build.json 的 version", async () => {
   }
 })
 
-test("installedClientVersions：Windows 读日志与 Application 目录", async () => {
+test("installedClientVersions：Windows 读日志与 Application 目录（版本号最大，而非 mtime 最新）", async () => {
   const dir = mkdtempSync(join(tmpdir(), "marvis-ver-win-"))
   const oldTemp = process.env.TEMP
   const oldRoot = process.env.MARVIS_CLIENT_ROOT
@@ -42,12 +42,13 @@ test("installedClientVersions：Windows 读日志与 Application 目录", async 
     mkdirSync(join(appDir, "1.60.3800.92"), { recursive: true })
     mkdirSync(join(appDir, "1.60.3800.108"), { recursive: true })
     const now = Date.now()
-    utimesSync(join(appDir, "1.60.3800.92"), new Date(now - 1000), new Date(now - 1000))
-    utimesSync(join(appDir, "1.60.3800.108"), new Date(now), new Date(now))
+    // 故意让老版本目录 mtime 更新，验证按版本号而非 mtime 选择
+    utimesSync(join(appDir, "1.60.3800.92"), new Date(now), new Date(now))
+    utimesSync(join(appDir, "1.60.3800.108"), new Date(now - 1000), new Date(now - 1000))
     const { installedClientVersions } = await import("../src/marvis/client-version.mjs")
     const got = installedClientVersions()
     assert.equal(got.clientVersion, "1.60.3800.999", "取日志里最后一个 clientVersion")
-    assert.equal(got.platformVersion, "1.60.3800.108", "取最近更新的 Application 版本目录")
+    assert.equal(got.platformVersion, "1.60.3800.108", "取版本号最高的目录，不被 mtime 误导")
     assert.match(got.platformVersion, VERSION_RE)
   } finally {
     if (oldTemp === undefined) delete process.env.TEMP; else process.env.TEMP = oldTemp
