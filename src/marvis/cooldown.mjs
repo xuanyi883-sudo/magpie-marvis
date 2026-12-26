@@ -8,6 +8,8 @@ import { dirname, join } from "node:path"
 
 export const DEFAULT_COOLDOWN_MS = 10 * 60_000
 const MAX_COOLDOWN_MS = 120 * 60_000
+/** 退避轮次保留窗口：冷却到期后 2 小时内再撞风控不从头算，直接进下一档 */
+const RETENTION_MS = 2 * 60 * 60_000
 const BACKOFF_MS = [10, 20, 40, 80, 120].map((m) => m * 60_000)
 
 function stateFile() {
@@ -53,8 +55,16 @@ export function deviceKey(guid, qimei36) {
 
 export function cooldownRemainingMs(guid, qimei36, now = Date.now()) {
   if (String(process.env.MARVIS_COOLDOWN_DISABLE ?? "").trim() === "1") return 0
-  const entry = readState()[deviceKey(guid, qimei36)]
+  const state = readState()
+  const key = deviceKey(guid, qimei36)
+  const entry = state[key]
   if (!entry || typeof entry !== "object") return 0
+  // 超过保留窗口的条目清掉，让退避轮次重新从 10 分钟起算
+  if (Number(entry.until) + RETENTION_MS <= now) {
+    delete state[key]
+    writeState(state)
+    return 0
+  }
   const until = Number(entry.until)
   return Number.isFinite(until) && until > now ? until - now : 0
 }
@@ -66,8 +76,9 @@ export function recordRiskBlock(guid, qimei36, now = Date.now()) {
   const state = readState()
   const key = deviceKey(guid, qimei36)
   const prev = state[key] && typeof state[key] === "object" ? state[key] : {}
-  // `round` = 已经完整走完几轮冷却。
-  const round = Number.isInteger(prev.round) && prev.round >= 0 ? prev.round : 0
+  // `round` = 已经完整走完几轮冷却；只在保留窗口（until + 2 小时）内有效。
+  const retained = Number(prev.until) + RETENTION_MS > now
+  const round = retained && Number.isInteger(prev.round) && prev.round >= 0 ? prev.round : 0
   const active = Number(prev.until) > now
   // 冷却期内的重复命中：不延长、不改轮次（并发请求撞上同一次风控不该把冷却越拖越长）。
   const nextRound = active ? round : Math.min(round + 1, BACKOFF_MS.length - 1)
