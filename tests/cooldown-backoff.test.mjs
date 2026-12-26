@@ -105,3 +105,35 @@ test("冷却状态写在 MARVIS_COOLDOWN_FILE 指定的文件里", async () => {
     assert.ok(Object.keys(raw).some((k) => k.startsWith("device:")), "状态应落在指定文件里")
   })
 })
+
+test("冷却到期后 2 小时内再撞风控，退避继续升级而非从 10 分钟重来", async () => {
+  await withStateFile(async () => {
+    const { recordRiskBlock, cooldownRemainingMs } = await import("../src/marvis/cooldown.mjs")
+    const guid = "f".repeat(32)
+    const qimei = "0123456789abcdef012345673000deadbeef"
+    let now = 1_700_000_000_000
+    for (const minutes of [10, 20, 40]) {
+      const r = recordRiskBlock(guid, qimei, now)
+      assert.equal(Math.round(r.remainingMs / MIN), minutes, `应冷却 ${minutes} 分钟`)
+      now += r.remainingMs + 1000 // 冷却结束只隔 1 秒又撞上
+      assert.equal(cooldownRemainingMs(guid, qimei, now), 0, "此时不在冷却中")
+    }
+  })
+})
+
+test("超过 2 小时保留窗口后，退避轮次归零回到 10 分钟", async () => {
+  await withStateFile(async () => {
+    const { recordRiskBlock, cooldownRemainingMs } = await import("../src/marvis/cooldown.mjs")
+    const guid = "e".repeat(32)
+    const qimei = "0123456789abcdef012345673000deadbeef"
+    let now = 1_700_000_000_000
+    assert.equal(Math.round(recordRiskBlock(guid, qimei, now).remainingMs / MIN), 10)
+    now += 10 * MIN + 1000
+    assert.equal(Math.round(recordRiskBlock(guid, qimei, now).remainingMs / MIN), 20)
+    now += 20 * MIN + 1000
+    // 再等 3 小时，超过 until + 2 小时保留窗口
+    now += 3 * 60 * MIN
+    assert.equal(cooldownRemainingMs(guid, qimei, now), 0)
+    assert.equal(Math.round(recordRiskBlock(guid, qimei, now).remainingMs / MIN), 10)
+  })
+})
