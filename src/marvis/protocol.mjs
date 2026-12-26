@@ -17,6 +17,7 @@ import { fileURLToPath } from "node:url"
 import { mintUskey, deriveQimei36, deriveDev18 } from "./uskey.mjs"
 import { ACCESS_KEY, BUSINESS_ID, CLIENT, BROWSER_UA, BASE } from "../context.mjs"
 import { uskeyOf, qimei36 } from "./fingerprint.mjs"
+import { installedClientVersions } from "./client-version.mjs"
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 
@@ -71,13 +72,23 @@ function envOr(name, fallback) {
   return value ? String(value) : fallback
 }
 
+let cachedInstalled = null
+
 export function protocolConfig() {
   const keys = installedKeys()
+  // 本机客户端实测版本优先于 keys.json 里的默认值；环境变量最高优先。
+  if (!cachedInstalled) cachedInstalled = installedClientVersions()
   return {
     ...PROTOCOL,
     appKey: envOr("MARVIS_QIMEI_APPKEY", keys.appKey ?? PROTOCOL.appKey),
-    clientVersion: envOr("MARVIS_CLIENT_VERSION", keys.clientVersion ?? PROTOCOL.clientVersion),
-    platformVersion: envOr("MARVIS_PLATFORM_VERSION", keys.platformVersion ?? PROTOCOL.platformVersion),
+    clientVersion: envOr(
+      "MARVIS_CLIENT_VERSION",
+      cachedInstalled.clientVersion || keys.clientVersion || PROTOCOL.clientVersion,
+    ),
+    platformVersion: envOr(
+      "MARVIS_PLATFORM_VERSION",
+      cachedInstalled.platformVersion || keys.platformVersion || PROTOCOL.platformVersion,
+    ),
     osVersion: envOr("MARVIS_OS_VERSION", PROTOCOL.osVersion),
   }
 }

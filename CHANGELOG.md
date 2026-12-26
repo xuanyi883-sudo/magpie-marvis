@@ -3,6 +3,14 @@
 > 每个版本一节，**一条一行**，说用户能感知的变化。
 > 格式与规矩见 [UPDATING.md](./UPDATING.md)。
 
+## 0.2.85 — 2026-12-26
+
+**改（运行时自动读本机客户端版本）**
+
+- 新增 `src/marvis/client-version.mjs`：Windows 从 `%TEMP%/Tencent/Marvis/logs/MarvisHost.log` 等日志读最后一个 `clientVersion`，从安装目录 `Application\<版本>\` 读最近更新的平台版本；macOS 从 `Contents/Resources/build.json` 读
+- 优先级：环境变量 > 本机客户端实测版本 > `native/keys.json` 默认值；官方客户端静默升级后插件自动跟上，不用再手动同步版本号
+- 新增 `tests/client-version.test.mjs` 两条用例
+
 ## 0.2.84 — 2026-12-26
 
 **改（同步 Windows 客户端版本）**
