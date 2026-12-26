@@ -37,14 +37,27 @@ const PROC_NAME = "MarvisAgent.exe"
 const MODEL_NAME = "103C_5335M7 HP OMEN"
 
 // 官方 MarvisAgent broker 两次出票里不变的设备快照（同 busInfo）：
-//   envJson 137 字节：{"1":19,...,"14":"127.0.0.1:7890","15":0,"2":1798209863,
+//   envJson 137 字节：{"1":19,...,"14":"<当前代理 host>","15":0,"2":1798209863,
 //                     "3":3,"4":1,"5":0,"6":0,"7":0,"8":"sandbox_launcher.exe"}
 //   fp15 = 1798209863672cdef52a768d026580
 // ts / rand8 每次随机；这两项是快照，两次出票一致。
+// "14" 不写死：取当前进程环境的 HTTPS_PROXY 的 host（plugin host 启动时带 HTTPS_PROXY）。
 const SNAPSHOT_ENV_SEC = 1798209863
-const SNAPSHOT_ENV_PROXY = "127.0.0.1:7890"
 const SNAPSHOT_ENV_PARENT = "sandbox_launcher.exe"
 const SNAPSHOT_FP15 = Buffer.from("1798209863672cdef52a768d026580", "hex")
+
+function envProxy() {
+  for (const name of ["HTTPS_PROXY", "https_proxy", "HTTP_PROXY", "http_proxy", "ALL_PROXY", "all_proxy"]) {
+    const raw = String(process.env[name] ?? "").trim()
+    if (!raw) continue
+    try {
+      const u = new URL(raw.includes("://") ? raw : "http://" + raw)
+      if (u.host) return u.host
+    } catch {}
+    return raw
+  }
+  return ""
+}
 
 export { BUS_ID, APP_KEY, APP_VER }
 
@@ -167,7 +180,7 @@ function bcdSeconds(sec) {
 }
 
 /** 与官方快照一致的 137 字节环境 JSON（键按字符串字典序）。 */
-export function defaultEnvJson(sec, { proxy = SNAPSHOT_ENV_PROXY, parent = SNAPSHOT_ENV_PARENT, count = 19 } = {}) {
+export function defaultEnvJson(sec, { proxy = envProxy(), parent = SNAPSHOT_ENV_PARENT, count = 19 } = {}) {
   const text =
     `{"1":${count},"10":0,"11":1,"12":0,"13":0,"14":${JSON.stringify(proxy)},"15":0,` +
     `"2":${Math.trunc(sec)},"3":3,"4":1,"5":0,"6":0,"7":0,"8":${JSON.stringify(parent)}}`
@@ -271,7 +284,7 @@ export function mintUskey({
   rnd8,
   fp15,
   envJson,
-  proxy = SNAPSHOT_ENV_PROXY,
+  proxy = envProxy(),
   parent = SNAPSHOT_ENV_PARENT,
   weekCount = 19,
   proc = PROC_NAME,
