@@ -110,11 +110,74 @@ test("设备级闸门：并发 8 个模型不会同一瞬间一起出网", async
   })
 })
 
-test("createDeviceGate：任一任务抛错不卡住后续排队", async () => {
-  const gate = createDeviceGate(0)
-  const out = await Promise.all([
-    gate(() => Promise.reject(new Error("boom"))).catch((e) => e.message),
-    gate(() => Promise.resolve("ok")),
-  ])
-  assert.deepEqual(out, ["boom", "ok"])
+test("createDeviceGate：相邻发起点至少隔 minIntervalMs，释放后不阻塞", async () => {
+  const gate = createDeviceGate(40)
+  const stamps = []
+  const first = await gate.acquire()
+  stamps.push(Date.now())
+  first()
+  const second = await gate.acquire()
+  stamps.push(Date.now())
+  second()
+  assert.ok(stamps[1] - stamps[0] >= 35, `相邻发起点间隔不足：${stamps[1] - stamps[0]}ms`)
+})
+
+test("首行兜底重试撞 4100404 时记冷却，下一发不再出网", async () => {
+  await withCooldownFile(async () => {
+    let calls = 0
+    const real = globalThis.fetch
+    globalThis.fetch = async () => {
+      calls++
+      const body = calls === 1
+        ? { code: 4100406, msg: "非法请求" }
+        : { code: 4100404, msg: "客户端通用错误:请求被风控拦截" }
+      return new Response(JSON.stringify(body), {
+        status: 403,
+        headers: { "content-type": "application/json" },
+      })
+    }
+    try {
+      const body = JSON.stringify({
+        model: "deepseek-v4.1-flash-official",
+        messages: [{ role: "system", content: "You are a helpful assistant." }, { role: "user", content: "hi" }],
+      })
+      const input = { magpie: { option: (_p, k) => k === "first_line_fallback" ? true : false } }
+      const l = await loaderHook(input, {})(async () => authOf(0))
+      const res = await l.fetch(CHAT_URL, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body,
+      })
+      assert.equal(res.status, 403)
+      assert.equal((await res.json()).error.code, "risk_blocked")
+      assert.equal(calls, 2, "首发内容过滤 + 首行兜底重试撞 4100404")
+      const res2 = await l.fetch(CHAT_URL, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body,
+      })
+      assert.equal((await res2.json()).error.code, "risk_blocked")
+      assert.equal(calls, 2, "上一发兜底重试已记冷却，本发不得再出网")
+    } finally {
+      globalThis.fetch = real
+    }
+  })
+})
+
+test("401 + 4100404 判风控而不是登录失效", async () => {
+  await withCooldownFile(async () => {
+    const real = globalThis.fetch
+    globalThis.fetch = async () => new Response(JSON.stringify({ code: 4100404, msg: "客户端通用错误:请求被风控拦截" }), {
+      status: 401,
+      headers: { "content-type": "application/json" },
+    })
+    try {
+      const l = await loaderHook({}, {})(async () => authOf(0))
+      const res = await l.fetch(CHAT_URL, requestFor())
+      assert.equal(res.status, 403)
+      assert.equal((await res.json()).error.code, "risk_blocked")
+    } finally {
+      globalThis.fetch = real
+    }
+  })
 })

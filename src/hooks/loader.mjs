@@ -18,7 +18,8 @@ import { llmHeaders, llmHeadersSigned } from "../marvis/protocol.mjs"
 import { qimei36Ready as nativeQimei36Ready, nativeFailReason } from "../marvis/fingerprint.mjs"
 import { normalizeTools } from "../marvis/tool-schema.mjs"
 import { InvalidImageError, normalizeMessages } from "../marvis/images.mjs"
-import { cooldownRemainingMs, recordRiskBlock, clearRiskCooldown, createDeviceGate } from "../marvis/cooldown.mjs"
+import { cooldownRemainingMs, recordRiskBlock, clearRiskCooldown, deviceGate } from "../marvis/cooldown.mjs"
+import { normalizeParams } from "../marvis/params.mjs"
 
 /**
  * 上游说「模型不行」的信号 —— 只收**模型级**的，映射成 404（搁置这个模型，不打死账号）。
@@ -385,7 +386,6 @@ function credsOf(auth) {
 }
 
 export function loaderHook(input, options = {}) {
-  const deviceGate = createDeviceGate()
   return async (getAuth) => {
     const auth = await getAuth()
     const creds = credsOf(auth)
@@ -414,16 +414,19 @@ export function loaderHook(input, options = {}) {
         const deviceQimei = await qimei36Option().catch(() => "")
         // 所有账号、所有模型共用一道闸门：先排队再检查冷却，避免同一毫秒并发
         // 一起通过冷却检查、一起出网把设备打进 4100404（2026-12-25 22:31:21 实测）。
-        return deviceGate(async () => {
+        // 闸门只占住「发起点」这一刻，不包住完整响应：
+        // 非流式请求可能等几十秒，若包住整个 fetch 会让所有账号队头阻塞。
+        const gateRelease = await deviceGate.acquire()
+        try {
         const remaining = cooldownRemainingMs(creds.guid, deviceQimei)
         if (remaining > 0) {
-          const waitMin = Math.ceil(remaining / 60_000)
+          const waitSec = Math.max(1, Math.ceil(remaining / 1000))
           return errorResponse(
             403,
             "risk_blocked",
-            `上游风控拦截（4100404）后已暂停请求，约 ${waitMin} 分钟后再试；本次没有发往上游，也不会自动重试。` +
-              `注意：这是设备级封禁，官方 Marvis 客户端会一起被拦；社区实测上游封禁「24 小时起步」，` +
-              `期间继续发请求只会延长限制 —— 请先在本机官方客户端确认恢复再回来。`,
+            `上游风控拦截（4100404）后本地暂停 ${waitSec} 秒，期间不会发往上游，也不会自动重试。` +
+              `这是设备级封禁，官方 Marvis 客户端会一起被拦；本地暂停只是吸收突发，` +
+              `上游实际恢复时间以官方客户端为准，请先在那里确认恢复再回来。`,
           )
         }
 
@@ -448,7 +451,7 @@ export function loaderHook(input, options = {}) {
               responseId: randomUUID(),
               model,
               nonce: randomUUID(),
-              qimei36: await qimei36Option(),
+              qimei36: deviceQimei || await qimei36Option(),
             })
           } catch (err) {
             throw new HeaderUnavailable(err?.message ?? String(err))
@@ -459,20 +462,26 @@ export function loaderHook(input, options = {}) {
           //   于是上游收到 `magpie/0.1.4342, AsyncOpenAI/Python 2.32.0` —— 既不是官方 UA，
           //   也可能被当成伪造头触发 4100404 风控）。
           const oursLower = new Set(Object.keys(headers).map((k) => k.toLowerCase()))
+          // magpie 自己塞进来的 x-magpie-* 头（caller-agent / caller-name / fallback）
+          // 不能带给上游：上游按「请求头是不是官方客户端那一套」判风控，多出来的头可能触发 4100404。
+          const keepIncoming = (key) => {
+            const lower = String(key).toLowerCase()
+            return !oursLower.has(lower) && !lower.startsWith("x-magpie-")
+          }
           const merged = {}
           const incoming = init?.headers
           if (incoming && typeof incoming.forEach === "function" && !Array.isArray(incoming)) {
             // Headers 实例
             incoming.forEach((value, key) => {
-              if (!oursLower.has(String(key).toLowerCase())) merged[key] = value
+              if (keepIncoming(key)) merged[key] = value
             })
           } else if (Array.isArray(incoming)) {
             for (const [key, value] of incoming) {
-              if (!oursLower.has(String(key).toLowerCase())) merged[key] = value
+              if (keepIncoming(key)) merged[key] = value
             }
           } else {
             for (const [key, value] of Object.entries(incoming ?? {})) {
-              if (!oursLower.has(String(key).toLowerCase())) merged[key] = value
+              if (keepIncoming(key)) merged[key] = value
             }
           }
           Object.assign(merged, headers)
@@ -506,7 +515,22 @@ export function loaderHook(input, options = {}) {
           if (next === json) return null // 三处都找不到 system 文本，无从下手
           try {
             const retry = await callUpstream(JSON.stringify(next))
-            return retry.ok ? normalizeStreaming(retry) : null
+            if (retry.ok) return normalizeStreaming(retry)
+            // 兜底重试撞上 4100404 时绝不能吞掉：否则不记冷却，下一次请求继续打同一台设备。
+            const retryText = await retry.clone().text().catch(() => "")
+            if (RISK_BLOCK.test(retryText)) {
+              const { remainingMs, persisted } = recordRiskBlock(creds.guid, deviceQimei)
+              const waitSec = Math.max(1, Math.ceil(remainingMs / 1000))
+              return errorResponse(
+                403,
+                "risk_blocked",
+                "上游风控拦截（4100404）：这是 Marvis 按设备指纹 / 出口判的风控，换账号或立刻重试不会解决。"
+                  + `插件已本地暂停 ${waitSec} 秒吸收突发，期间不会重试；这不是上游解封时间。`
+                  + (persisted ? "" : "（暂停状态未能写入临时目录，下一次请求不会自动拦截）")
+                  + `原始返回：${retryText.slice(0, 300)}`,
+              )
+            }
+            return null
           } catch {
             return null
           }
@@ -533,8 +557,14 @@ export function loaderHook(input, options = {}) {
             /* 不是 JSON 就原样转发 */
           }
           if (json && typeof json === "object") {
+            // OpenAI 参数形状归一：developer→system、max_completion_tokens→max_tokens、
+            // reasoningEffort→reasoning_effort —— 上游只认 OpenAI 子集，其余写法会被 400 拒。
+            // 保留 stream_options：本地流式 200 都带着它，删掉会丢 usage 帧。
+            const normalized = normalizeParams(json)
+            const paramsChanged = normalized !== json
+            json = normalized
             requestJson = json
-            let changed = false
+            let changed = paramsChanged
             const canonical = canonicalModelId(json.model)
             if (canonical !== json.model) {
               json.model = canonical
@@ -607,24 +637,26 @@ export function loaderHook(input, options = {}) {
           /* 读不出来就按状态码判 */
         }
 
-        if (AUTH_EXPIRED.test(text) || response.status === 401) {
-          return errorResponse(401, "sign_in_expired", "Marvis 登录态已过期，请重新登录。", {
-            "X-Magpie-Sign-In": "expired",
-          })
-        }
+        // 风控优先于 401：4100404 偶尔带 401 状态或「未登录」字样，
+        // 若先判登录态会误报 sign_in_expired，且漏记设备冷却让宿主跨账号继续打。
         if (RISK_BLOCK.test(text)) {
           // 上游明确风控：记录设备级冷却，本地 403 fail-fast，避免宿主跨账号重试放大。
           const { remainingMs, persisted } = recordRiskBlock(creds.guid, deviceQimei)
-          const waitMin = Math.ceil(remainingMs / 60_000)
+          const waitSec = Math.max(1, Math.ceil(remainingMs / 1000))
           return errorResponse(
             403,
             "risk_blocked",
             "上游风控拦截（4100404）：这是 Marvis 按设备指纹 / 出口判的风控，"
               + "不是登录失效，也不是密钥错。换账号或立刻重试不会解决。"
-              + `插件已暂停请求约 ${waitMin} 分钟，期间不会重试。`
+              + `插件已本地暂停 ${waitSec} 秒吸收突发，期间不会重试；这不是上游解封时间。`
               + (persisted ? "" : "（暂停状态未能写入临时目录，下一次请求不会自动拦截）")
               + `原始返回：${text.slice(0, 300)}`,
           )
+        }
+        if (AUTH_EXPIRED.test(text) || response.status === 401) {
+          return errorResponse(401, "sign_in_expired", "Marvis 登录态已过期，请重新登录。", {
+            "X-Magpie-Sign-In": "expired",
+          })
         }
         if (MODEL_ISSUE.test(text) || response.status === 404) {
           // 模型级错误 → 404，只搁置这个模型，不打死账号（AGENTS 坑 6）
@@ -648,7 +680,9 @@ export function loaderHook(input, options = {}) {
           status: response.status,
           headers: response.headers,
         })
-        })
+        } finally {
+          gateRelease()
+        }
       },
     }
   }
