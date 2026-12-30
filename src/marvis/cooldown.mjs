@@ -1,16 +1,24 @@
 // 设备级 4100404 风控冷却。
-// 上游按设备判定风控，同一 guid 的多个账号共享冷却。
-// 冷却期内直接本地返回 403 risk_blocked，不再向任何上游发请求。
+// 上游按 qimei36 设备指纹判 4100404，同一台机器的所有账号共用一枚，
+// 所以冷却按真指纹记，命中后所有账号共享；冷却期内本地直接返回 403 risk_blocked。
 
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 
-export const DEFAULT_COOLDOWN_MS = 10 * 60_000
-const MAX_COOLDOWN_MS = 120 * 60_000
-/** 退避轮次保留窗口：冷却到期后 2 小时内再撞风控不从头算，直接进下一档 */
-const RETENTION_MS = 2 * 60 * 60_000
-const BACKOFF_MS = [10, 20, 40, 80, 120].map((m) => m * 60_000)
+/**
+ * 本地突发吸收窗口：2 分钟，固定、不升级。
+ *
+ * 2026-12-29 16:15 命中 4100404 后，本机停了 20 小时 40 分钟没有 marvis 流量，
+ * 12-30 12:56 第一发仍然拿到真实上游 4100404。可见上游封禁以小时/天计，
+ * 旧的 10→20→40→80→120 分钟退避拦不住它，只会在每个到期点再发一发、
+ * 把退避轮次往上顶（用户看到的「恢复后仍被锁死」）。
+ *
+ * 2 分钟只用来吸收 magpie 命中 403 后的几秒重试与「测试全部模型」的连续探测，
+ * 同时保证上游真放行后最多只被本地挡 2 分钟。设备级防放大主要靠
+ * 串行闸门（createDeviceGate）+ 403 fail-fast，不靠长时间本地锁。
+ */
+export const DEFAULT_COOLDOWN_MS = 2 * 60_000
 
 function stateFile() {
   return String(process.env.MARVIS_COOLDOWN_FILE ?? "").trim() ||
@@ -53,20 +61,27 @@ export function deviceKey(guid, qimei36) {
   return "device:unknown"
 }
 
-export function cooldownRemainingMs(guid, qimei36, now = Date.now()) {
-  if (String(process.env.MARVIS_COOLDOWN_DISABLE ?? "").trim() === "1") return 0
-  const state = readState()
-  const key = deviceKey(guid, qimei36)
+/**
+ * 旧的 10~120 分钟退避残留：升级后截断并**写回**状态文件。
+ * 只截断返回值不写回会让 recordRiskBlock 读到旧长 until，每次调用都刷新 2 分钟，变成滚动锁。
+ */
+function migrateEntry(state, key, now) {
   const entry = state[key]
   if (!entry || typeof entry !== "object") return 0
-  // 超过保留窗口的条目清掉，让退避轮次重新从 10 分钟起算
-  if (Number(entry.until) + RETENTION_MS <= now) {
+  const until = Number(entry.until)
+  if (!Number.isFinite(until) || until <= now || "round" in entry || until > now + DEFAULT_COOLDOWN_MS) {
     delete state[key]
     writeState(state)
     return 0
   }
-  const until = Number(entry.until)
-  return Number.isFinite(until) && until > now ? until - now : 0
+  return until - now
+}
+
+export function cooldownRemainingMs(guid, qimei36, now = Date.now()) {
+  if (String(process.env.MARVIS_COOLDOWN_DISABLE ?? "").trim() === "1") return 0
+  const state = readState()
+  const key = deviceKey(guid, qimei36)
+  return migrateEntry(state, key, now)
 }
 
 export function recordRiskBlock(guid, qimei36, now = Date.now()) {
@@ -75,18 +90,10 @@ export function recordRiskBlock(guid, qimei36, now = Date.now()) {
   }
   const state = readState()
   const key = deviceKey(guid, qimei36)
-  const prev = state[key] && typeof state[key] === "object" ? state[key] : {}
-  // `round` = 已经完整走完几轮冷却；只在保留窗口（until + 2 小时）内有效。
-  const retained = Number(prev.until) + RETENTION_MS > now
-  const round = retained && Number.isInteger(prev.round) && prev.round >= 0 ? prev.round : 0
-  const active = Number(prev.until) > now
-  // 冷却期内的重复命中：不延长、不改轮次（并发请求撞上同一次风控不该把冷却越拖越长）。
-  const nextRound = active ? round : Math.min(round + 1, BACKOFF_MS.length - 1)
-  // ⚠ 时长按**当前轮次**取，不是按下一轮取 —— 否则第一次就用 BACKOFF[1]（20 分钟），
-  //   BACKOFF[0]（10 分钟）永远用不上，README 写的「首次 10 分钟」与实际不符。
-  const duration = active ? DEFAULT_COOLDOWN_MS : BACKOFF_MS[Math.min(round, BACKOFF_MS.length - 1)]
-  const until = active ? Number(prev.until) : now + Math.min(duration, MAX_COOLDOWN_MS)
-  state[key] = { until, round: nextRound }
+  // 先迁移旧状态：清掉 round 与超长 until，避免把旧长冷却当成「仍在冷却」而反复续锁
+  const activeMs = migrateEntry(state, key, now)
+  const until = activeMs > 0 ? now + activeMs : now + DEFAULT_COOLDOWN_MS
+  state[key] = { until }
   const persisted = writeState(state)
   return { remainingMs: Math.max(0, until - now), persisted }
 }
@@ -105,19 +112,39 @@ export function clearRiskCooldown(guid, qimei36) {
  * 为什么需要：上游按 qimei36 判 4100404，而 magpie 的「测试全部模型」会在同一毫秒
  * 并发打 8 个模型（2026-12-25 22:31:21 实测 8 发 / 0.267 秒）。冷却检查在并发时
  * 全部读到「未冷却」，于是 8 发一起出网，第一发撞风控就把设备重新封上。
- * 串行 + 间隔把瞬时突发压成平稳流量，配合宿主 maxRPM=20 防止再次触发设备级风控。
+ * 串行 + 间隔把瞬时突发压成平稳流量，配合宿主限流防止再次触发设备级风控。
+ *
+ * 模块级单例：所有 loaderHook 实例、所有账号共用同一道闸门，避免多 loader
+ * 各自建闸门导致同一设备同时出网。
+ */
+/**
+ * 设备级发起点闸门。
+ *
+ * `acquire()` 拿到释放函数就立即放行后续排队，只占住「发起点」这一刻，
+ * 不包住完整 fetch —— 非流式请求可能等几十秒，包住全响应会让所有账号队头阻塞。
+ * 相邻发起点仍至少隔 `minIntervalMs`，足以压住「测试全部模型」的同瞬并发。
  */
 export function createDeviceGate(minIntervalMs = 1000) {
   let tail = 0
   let chain = Promise.resolve()
-  return function schedule(fn) {
-    const run = chain.then(async () => {
-      const wait = tail + minIntervalMs - Date.now()
-      if (wait > 0) await new Promise((r) => setTimeout(r, wait))
-      tail = Date.now()
-      return fn()
-    })
-    chain = run.catch(() => {})
-    return run
+  return {
+    async acquire() {
+      const run = chain.then(async () => {
+        const wait = tail + minIntervalMs - Date.now()
+        if (wait > 0) await new Promise((r) => setTimeout(r, wait))
+        tail = Date.now()
+        let released = false
+        return () => {
+          if (released) return
+          released = true
+          chain = chain.catch(() => {})
+        }
+      })
+      chain = run.catch(() => {})
+      return run
+    },
   }
 }
+
+/** 进程内所有账号、所有模型共享的一道发起点闸门 */
+export const deviceGate = createDeviceGate()
