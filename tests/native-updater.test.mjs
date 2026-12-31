@@ -61,11 +61,17 @@ test("新版本全部文件校验通过后原子落地，并切换 activeNativeD
   const manifest = {
     clientVersion: remote,
     keys: { appKey: "0MAC06Y3ZMNM1MH4", clientVersion: remote, platformVersion: remote },
-    files: { darwin: { "beacon_napi.node": FAKE_SHA } },
+    files: {
+      darwin: {
+        "beacon_napi.node": FAKE_SHA,
+        "Frameworks/BeaconAPI_Base.framework/Versions/A/BeaconAPI_Base": FAKE_SHA,
+      },
+    },
   }
   const fetchImpl = fakeFetch({
     "https://raw.githubusercontent.com/xuanyi883-sudo/magpie-marvis/main/native/manifest.json": JSON.stringify(manifest),
     [`${base}/darwin/beacon_napi.node`]: FAKE,
+    [`${base}/darwin/Frameworks/BeaconAPI_Base.framework/Versions/A/BeaconAPI_Base`]: FAKE,
   })
 
   const savedRaw = process.env.MARVIS_NATIVE_RAW_BASE

@@ -91,10 +91,15 @@ export function cachedVersion(platform = process.platform) {
  */
 export function activeNativeDir(platform = process.platform) {
   const b = bundledVersion(platform), c = cachedVersion(platform)
-  if (c && (!b || cmpVersion(c, b) > 0) && existsSync(join(cacheDir(platform), "beacon_napi.node"))) {
-    return cacheDir(platform)
+  if (c && (!b || cmpVersion(c, b) > 0)) {
+    const dir = cacheDir(platform)
+    const files = platform === "win32"
+      ? ["beacon_napi.node", "qimei.dll", "beacon_sdk.dll", "beacon_wrapper.dll"]
+      : ["beacon_napi.node", "Frameworks/BeaconAPI_Base.framework/Versions/A/BeaconAPI_Base"]
+    // 缓存必须整套齐全才切换，缺一个 DLL 也不能当成可用目录
+    if (files.every((f) => existsSync(join(dir, f)))) return dir
   }
-  return BUNDLED_NATIVE_DIR
+  return platform === "win32" ? join(BUNDLED_NATIVE_DIR, "win32") : BUNDLED_NATIVE_DIR
 }
 
 /** keys.json 的有效路径：缓存高版本用缓存，否则用自带 */
