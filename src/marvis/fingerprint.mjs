@@ -61,14 +61,6 @@ function keysJson() {
   }
 }
 
-function macAppKey() {
-  return keysJson().appKey || protocolConfig().appKey
-}
-
-function winAppKey() {
-  return keysJson().win32?.appKey || protocolConfig().appKey
-}
-
 /** Windows 的 appVersion —— 本机客户端版本优先，其次 native/keys.json，最后内置默认 */
 function winAppVersion() {
   const installed = protocolConfig().clientVersion
@@ -128,9 +120,8 @@ function tryBeacon() {
     }
     const mod = require(join(dir, "beacon_napi.node"))
     const appVersion = isMac ? macAppVersion() : winAppVersion()
-    // 两个平台都用各自 native/keys.json 的 appKey：mac 顶层、win32 节点。
-    const appKey = isMac ? macAppKey() : winAppKey()
-    const initCode = mod.init({ appKey, appVersion })
+    // protocolConfig().appKey 已按平台读 native/keys.json（mac 顶层 / win32 节点），且 env 可覆盖。
+    const initCode = mod.init({ appKey: protocolConfig().appKey, appVersion })
     if (initCode !== 0) {
       beaconFailReason = `Beacon SDK init 失败（返回 ${initCode}）`
       return null

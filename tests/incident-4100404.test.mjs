@@ -271,11 +271,11 @@ test("官方 SDK 用对应平台的 appKey 初始化：mac 顶层 / win32 节点
   const keys = JSON.parse(readFileSync("native/keys.json", "utf8"))
   assert.equal(keys.appKey, "0MAC06Y3ZMNM1MH4")
   assert.equal(keys.win32.appKey, "0WIN06Y06DKV1IUQ")
-  const before = nativeMockCalls.init.length
-  nativeUskey("a=b")
-  const calls = nativeMockCalls.init.slice(before)
-  if (calls.length) {
-    const expected = process.platform === "win32" ? keys.win32.appKey : keys.appKey
-    assert.equal(calls[0].appKey, expected, "必须用对应平台的官方 appKey 初始化 Beacon SDK")
-  }
+  assert.ok(nativeMockCalls.init.length > 0, "Beacon SDK 必须已初始化")
+  const expected = process.platform === "win32" ? keys.win32.appKey : keys.appKey
+  assert.equal(
+    nativeMockCalls.init[0].appKey,
+    expected,
+    "必须用对应平台的官方 appKey 初始化 Beacon SDK",
+  )
 })

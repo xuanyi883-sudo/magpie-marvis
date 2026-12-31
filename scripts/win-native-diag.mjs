@@ -33,7 +33,7 @@ for (let i = 0; i < 20; i++) {
 }
 
 try {
-  const u = mod.getUskey("marvis_client", { reqScene: 1, taskType: "user" })
+  const u = mod.getUskey("7800255", "marvisAgentTag=main&marvisScene=agent_chat&model=deepseek-v4.1-flash-official")
   console.log("getUskey len ->", String(u).length)
 } catch (e) {
   console.log("getUskey ERR:", e?.message ?? e)
