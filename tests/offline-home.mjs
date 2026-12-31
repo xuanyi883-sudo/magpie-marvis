@@ -13,7 +13,10 @@ writeFileSync(
   JSON.stringify({ qimei36: "0123456789abcdef012345673000deadbeef" }),
 )
 process.env.HOME = home
-process.env.MARVIS_NATIVE_FINGERPRINT = "0"
+// 原生签名现在走官方 SDK 入口：离线测试用加载层假 SDK（见 offline-guard.mjs），
+// 既不加载真实 .node，也不改生产代码的开关语义。
+delete process.env.MARVIS_NATIVE_FINGERPRINT
+process.env.MARVIS_OFFLINE_NATIVE_MOCK = "1"
 process.on("exit", () => {
   try { rmSync(home, { recursive: true, force: true }) } catch {}
 })

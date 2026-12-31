@@ -1,4 +1,5 @@
 // 签名上下文必须与最终请求头一字不差
+import "./offline-home.mjs"
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { llmHeadersSigned } from '../src/marvis/protocol.mjs'
@@ -8,6 +9,7 @@ const ctx = {
   scene: 'agent_chat', agentTag: 'auto_discovery',
   conversationId: 'conv-123', responseId: 'resp-456',
   model: 'main-auto', nonce: 'nonce-789',
+  qimei36: '0123456789abcdef012345673000deadbeef',
 }
 
 test('签名头与 bus_info 七字段完全一致', () => {

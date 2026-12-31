@@ -124,12 +124,16 @@ const FALLBACK_FIRST_LINE = "You are Marvis, Tencent's AI assistant."
  */
 async function qimei36Option() {
   // 原生 Beacon 能出真值就优先用，macOS 与 Windows 一致；没装原生库才读配置文件。
+  let native = ""
+  let reason = ""
   if (process.env.MARVIS_NATIVE_FINGERPRINT !== "0") {
     // Windows 版 SDK 的 qimei 是异步算的（约 1 秒），等它就绪；macOS 上立刻返回。
-    const native = await nativeQimei36Ready()
+    native = await nativeQimei36Ready()
     if (/^[0-9a-f]{36}$/.test(native)) return native
+    reason = nativeFailReason()
+  } else {
+    reason = "已通过环境变量 MARVIS_NATIVE_FINGERPRINT=0 禁用原生指纹"
   }
-  const reason = nativeFailReason()
   const hint = reason
     ? `原生 Beacon 没能算出指纹（${reason}）。请在 ~/.config/magpie-trae/marvis-qimei.json 写入 36 位十六进制 qimei36`
     : "请在 ~/.config/magpie-trae/marvis-qimei.json 写入 36 位十六进制 qimei36"
@@ -533,7 +537,13 @@ export function loaderHook(input, options = {}) {
         // 但每一次重试都在这里被拦下、不再出网，真正防放大的是这条本地冷却。
         // ⚠ 上游按 qimei36 设备指纹判定，必须传真指纹而不是 openid ——
         //   否则 5 个账号各记各的冷却，一个到期就发一发，轮流把同一枚指纹的封禁顶长。
-        const deviceQimei = await qimei36Option().catch(() => "")
+        // 指纹拿不到就明确报 header_unavailable，不要让请求带着空指纹往下走到网关。
+        let deviceQimei
+        try {
+          deviceQimei = await qimei36Option()
+        } catch (err) {
+          return errorResponse(503, "header_unavailable", `请求头构造失败：${err?.message ?? err}`)
+        }
         // 所有账号、所有模型共用一道闸门：先排队再检查冷却，避免同一毫秒并发
         // 一起通过冷却检查、一起出网把设备打进 4100404（2026-12-25 22:31:21 实测）。
         // 闸门只占住「发起点」这一刻，不包住完整响应：

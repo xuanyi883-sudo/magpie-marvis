@@ -43,6 +43,32 @@ const APP_VERSION_WIN = "1.60.3300.408"
 /** uskey 的字节长度 */
 export const USKEY_BYTES = 376
 
+/**
+ * 官方 uskey 业务号 —— 来自官方 MarvisEngine 配置 `uskey_busi_id: "7800255"`。
+ * 旧的本地自签把它错填成 qimei 的 appKey，两个平台都一样。
+ */
+export const USKEY_BUS_ID = "7800255"
+
+/** 上一次 uskey 是从官方 SDK 出的，还是退回本地自签的（诊断用） */
+let uskeySource = "unset"
+
+/** native/keys.json 的 appKey —— 官方安装包装配的真实值，与平台一致 */
+function keysJson() {
+  try {
+    return JSON.parse(readFileSync(join(NATIVE_DIR, "keys.json"), "utf8")) ?? {}
+  } catch {
+    return {}
+  }
+}
+
+function macAppKey() {
+  return keysJson().appKey || protocolConfig().appKey
+}
+
+function winAppKey() {
+  return keysJson().win32?.appKey || protocolConfig().appKey
+}
+
 /** Windows 的 appVersion —— 本机客户端版本优先，其次 native/keys.json，最后内置默认 */
 function winAppVersion() {
   const installed = protocolConfig().clientVersion
@@ -102,7 +128,9 @@ function tryBeacon() {
     }
     const mod = require(join(dir, "beacon_napi.node"))
     const appVersion = isMac ? macAppVersion() : winAppVersion()
-    const initCode = mod.init({ appKey: protocolConfig().appKey, appVersion })
+    // 两个平台都用各自 native/keys.json 的 appKey：mac 顶层、win32 节点。
+    const appKey = isMac ? macAppKey() : winAppKey()
+    const initCode = mod.init({ appKey, appVersion })
     if (initCode !== 0) {
       beaconFailReason = `Beacon SDK init 失败（返回 ${initCode}）`
       return null
@@ -117,24 +145,54 @@ function tryBeacon() {
 }
 
 /**
- * 一个 uskey。
+ * 用官方 Beacon SDK 现签一个 uskey。
  *
- * 有 native/ 且能加载 → 用 SDK 签；否则本地生成一个同长度同格式的值。
+ * 两个平台的 `beacon_napi.node` 都导出 `getUskey(busId, busInfos?)`，两个参数都必须是字符串：
+ * 第 1 个是官方业务号 `7800255`，第 2 个是本次请求的 busInfo 原文（不是对象）。
+ * 拿不到官方值时**明确抛错**，不退回本地伪造签名 —— 合成值只会换来 4100404，
+ * 而且悄悄退回会掩盖原生库加载失败。
  *
- * @param {string} [businessId] 业务 id，模型网关固定 `marvis_client`
+ * @param {string} busInfo 本次请求的 busInfo 原文
+ * @param {string} [busId]
+ * @returns {string}
+ */
+export function nativeUskey(busInfo, busId = USKEY_BUS_ID) {
+  const info = String(busInfo ?? "")
+  if (!info) throw new Error("官方 uskey 签名需要 busInfo")
+  const b = tryBeacon()
+  if (!b) throw new Error(`官方 Beacon SDK 不可用：${nativeFailReason()}`)
+  let real
+  try {
+    real = String(b.getUskey(String(busId), info) ?? "")
+  } catch (err) {
+    throw new Error(`官方 Beacon SDK getUskey 失败：${err?.message ?? err}`)
+  }
+  if (!real || real === "null") {
+    throw new Error("官方 Beacon SDK 返回空 uskey（通常是 qimei 尚未就绪或初始化失败）")
+  }
+  uskeySource = "native"
+  return real
+}
+
+/** 上一次 uskey 来源：`native` / `local` / `unset`（诊断用） */
+export function uskeySourceOf() {
+  return uskeySource
+}
+
+/**
+ * 一个 uskey。保留旧入口，供不使用 busInfo 的调用方；
+ * 模型网关必须走 nativeUskey(busInfo) 才能与请求头七字段一致。
+ *
+ * @param {string} [businessId]
  * @returns {string}
  */
 export function uskeyOf(businessId = "marvis_client") {
-  const b = tryBeacon()
-  if (b) {
-    try {
-      const real = String(b.getUskey(businessId, { reqScene: 1, taskType: "user" }) ?? "")
-      if (real && real !== "null") return real
-    } catch {
-      /* 拿不到就落到本地生成，不阻塞请求 */
-    }
+  try {
+    return nativeUskey(`businessId=${businessId}`)
+  } catch {
+    uskeySource = "local"
+    return localUskey()
   }
-  return localUskey()
 }
 
 /**
@@ -212,6 +270,6 @@ export function nativeFailReason() {
 /** 给用户看的说明 */
 export function fingerprintHint() {
   return usingNativeFingerprint()
-    ? "使用 native/ 里的 Beacon SDK 现签设备指纹"
-    : "本地生成设备指纹（无需 native/ 目录）"
+    ? "使用 native/ 里的 Beacon SDK 现签设备指纹与 uskey"
+    : "官方 Beacon SDK 不可用：无法签出 uskey，请先安装官方客户端或同步 native/ 目录"
 }

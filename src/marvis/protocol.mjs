@@ -15,9 +15,8 @@ import { readFileSync } from "node:fs"
 import { release as osRelease } from "node:os"
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
-import { mintUskey, deriveQimei36, deriveDev18 } from "./uskey.mjs"
 import { ACCESS_KEY, BUSINESS_ID, CLIENT, BROWSER_UA, BASE } from "../context.mjs"
-import { uskeyOf, qimei36 } from "./fingerprint.mjs"
+import { nativeUskey, uskeyOf, qimei36, USKEY_BUS_ID } from "./fingerprint.mjs"
 import { installedClientVersions } from "./client-version.mjs"
 
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -129,7 +128,7 @@ export function marvisExt(acct, opts = {}) {
     ...(qimei ? { qimei36: qimei } : {}),
     osVersion: cfg.osVersion,
     guid: acct.guid ?? "",
-    uskey: opts.uskey ?? uskeyOf(BUSINESS_ID),
+    uskey: opts.uskey ?? nativeUskey(`businessId=${BUSINESS_ID}`),
     nonce: String(opts.nonce ?? randomUUID()),
     reqScene: CHAT_REQ_SCENE,
     taskType: "user",
@@ -238,9 +237,9 @@ export const CHAT_URL = `${BASE}/v1/chat/completions`
 /**
  * 签名版请求头（2026-11-18 上游 uskey 门禁后必需）。
  *
- * 与 llmHeaders() 的区别：uskey 按本次请求的 bus_info 现签，七字段与
- * 最终请求头/请求体一字不差。nonce / conversationId / responseId 只生成
- * 一次，由调用方透传，保证签名与请求头一致。
+ * 与 llmHeaders() 的区别：uskey 由官方 Beacon SDK 按本次请求的 busInfo 现签，
+ * 七字段与最终请求头/请求体一字不差。nonce / conversationId / responseId 只生成
+ * 一次，由调用方透传，保证签名与请求头一致。macOS 与 Windows 走同一个 nativeUskey()。
  *
  * @param {object} acct 账号 { openid, accessToken, guid, loginType }
  * @param {{ scene, agentTag, conversationId, responseId, model, nonce,
@@ -256,9 +255,10 @@ export function llmHeadersSigned(acct, ctx = {}) {
   const nonce = String(ctx.nonce ?? randomUUID())
   if (!model) throw new Error("签名需要请求体里的 model")
 
-  const accountKey = String(acct.openid ?? acct.guid ?? "")
-  const qimei = String(ctx.qimei36 ?? deriveQimei36(accountKey))
-  const dev18 = deriveDev18(accountKey, qimei)
+  const qimei = String(ctx.qimei36 ?? "")
+  if (!/^[0-9a-f]{36}$/.test(qimei)) {
+    throw new Error("签名需要真实 qimei36（由官方 Beacon SDK 或配置文件提供）")
+  }
   const cfg = protocolConfig()
 
   const busInfo = [
@@ -270,7 +270,8 @@ export function llmHeadersSigned(acct, ctx = {}) {
     "nonce=" + nonce,
     "originOpenID=" + openid,
   ].join("&")
-  const uskey = mintUskey({ qimei36: qimei, busInfo, busId: cfg.appKey, dev18 })
+  // macOS 与 Windows 同理：交给官方 Beacon SDK 现签，不再用 Windows 模板本地伪造。
+  const uskey = nativeUskey(busInfo, USKEY_BUS_ID)
   const ext = marvisExt(acct, { nonce, qimei36: qimei, uskey })
 
   return {

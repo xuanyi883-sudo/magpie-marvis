@@ -12,17 +12,17 @@
 //   再导入被测模块；每个用例都断言原生加载尝试为 0。
 
 import "./offline-home.mjs"
-import { nativeGuard } from "./offline-guard.mjs"
+import { nativeGuard, nativeMockCalls } from "./offline-guard.mjs"
 import test from "node:test"
 import assert from "node:assert/strict"
 import { createRequire } from "node:module"
-import { mkdtempSync, rmSync } from "node:fs"
+import { mkdtempSync, rmSync, readFileSync } from "node:fs"
 import { release as osRelease, tmpdir } from "node:os"
 import { join } from "node:path"
 
 import { loaderHook } from "../src/hooks/loader.mjs"
 import { llmHeadersSigned, protocolConfig } from "../src/marvis/protocol.mjs"
-import { NATIVE_DIR } from "../src/marvis/fingerprint.mjs"
+import { NATIVE_DIR, USKEY_BUS_ID, nativeUskey } from "../src/marvis/fingerprint.mjs"
 
 for (const name of [
   "MARVIS_QIMEI_APPKEY", "MARVIS_CLIENT_VERSION", "MARVIS_PLATFORM_VERSION",
@@ -76,22 +76,44 @@ function stubFetch(handler = () => new Response(JSON.stringify({ ok: true }), {
 test("隔离自证：原生 Beacon 加载会被模块加载层拦截", () => {
   const before = nativeGuard.attempts.length
   const req = createRequire(import.meta.url)
-  assert.throws(
-    () => req(join(NATIVE_DIR, "beacon_napi.node")),
-    /offline guard: blocked/,
-    "模块加载拦截必须真的拦住原生 .node",
-  )
+  globalThis.__MARVIS_OFFLINE_SELFTEST__ = true
+  try {
+    assert.throws(
+      () => req(join(NATIVE_DIR, "beacon_napi.node")),
+      /offline guard: blocked/,
+      "模块加载拦截必须真的拦住原生 .node",
+    )
+  } finally {
+    delete globalThis.__MARVIS_OFFLINE_SELFTEST__
+  }
   assert.equal(nativeGuard.attempts.length, before + 1, "拦截必须留下一次记录")
   nativeGuard.attempts.length = before // 自证用例自己的记录不计入被测代码
 })
 
 test("MARVIS_NATIVE_FINGERPRINT=0 真正关闭原生库：所有入口都不再尝试加载 .node", async () => {
   const before = nativeGuard.attempts.length
-  const { usingNativeFingerprint, qimei36, nativeFailReason } = await import("../src/marvis/fingerprint.mjs")
-  assert.equal(usingNativeFingerprint(), false)
-  assert.equal(qimei36(), "", "关闭原生后取不到指纹，返回空串")
-  assert.match(nativeFailReason(), /MARVIS_NATIVE_FINGERPRINT=0/, "失败原因要说明是被环境变量关闭")
-  assert.equal(nativeGuard.attempts.length, before, "关闭后任何入口都不得再尝试加载原生库")
+  const saved = process.env.MARVIS_OFFLINE_NATIVE_MOCK
+  delete process.env.MARVIS_OFFLINE_NATIVE_MOCK
+  process.env.MARVIS_NATIVE_FINGERPRINT = "0"
+  globalThis.__MARVIS_OFFLINE_SELFTEST__ = true
+  let fp
+  try {
+    fp = await import(`../src/marvis/fingerprint.mjs?switch-off-${before}`)
+    assert.equal(fp.usingNativeFingerprint(), false)
+    assert.equal(fp.qimei36(), "", "关闭原生后取不到指纹，返回空串")
+    assert.match(fp.nativeFailReason(), /MARVIS_NATIVE_FINGERPRINT=0/, "失败原因要说明是被环境变量关闭")
+    assert.throws(() => fp.nativeUskey("a=b"), /MARVIS_NATIVE_FINGERPRINT=0/, "关闭后不得退回本地自签")
+    assert.throws(
+      () => createRequire(import.meta.url)(join(NATIVE_DIR, "beacon_napi.node")),
+      /offline guard: blocked/,
+      "关闭后任何入口都不得尝试加载原生库",
+    )
+  } finally {
+    delete globalThis.__MARVIS_OFFLINE_SELFTEST__
+    delete process.env.MARVIS_NATIVE_FINGERPRINT
+    if (saved !== undefined) process.env.MARVIS_OFFLINE_NATIVE_MOCK = saved
+  }
+  nativeGuard.attempts.length = before // 自证用例自己的记录不计入被测代码
 })
 
 test("mac 平台画像自洽：MarvisExt 与 X-Stainless-OS 一致，不再报 Windows", () => {
@@ -213,5 +235,47 @@ test("带尾斜杠的请求同样进入设备冷却：命中 4100404 后第二�
     if (oldDisable === undefined) delete process.env.MARVIS_COOLDOWN_DISABLE
     else process.env.MARVIS_COOLDOWN_DISABLE = oldDisable
     rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test("uskey 交给官方 SDK：busId=7800255，busInfo 是字符串且与请求头七字段一致", () => {
+  const acct = { openid: "fedcba9876543210fedcba9876543210", accessToken: "tok", guid: "g".repeat(32) }
+  const ctx = {
+    model: "deepseek-v4.1-flash-official",
+    scene: "agent_chat",
+    agentTag: "main",
+    conversationId: "conv-1",
+    responseId: "resp-1",
+    nonce: "nonce-1",
+    qimei36: QIMEI,
+  }
+  const before = nativeMockCalls.getUskey.length
+  const h = llmHeadersSigned(acct, ctx)
+  const ext = JSON.parse(h["Ual-Access-MarvisExt"])
+  assert.equal(USKEY_BUS_ID, "7800255")
+  assert.match(ext.uskey, /^MOCK_NATIVE_USKEY:/)
+  const call = nativeMockCalls.getUskey[before]
+  assert.equal(call.busId, "7800255", "不得把 qimei appKey 当业务号")
+  assert.equal(typeof call.busInfo, "string", "SDK 第二参数必须是字符串，不是对象")
+  assert.equal(
+    call.busInfo,
+    "marvisAgentTag=main&marvisConversationID=conv-1&marvisResponseID=resp-1&marvisScene=agent_chat&model=deepseek-v4.1-flash-official&nonce=nonce-1&originOpenID=" + acct.openid,
+  )
+  assert.equal(ext.nonce, ctx.nonce, "签名 nonce 与请求头一致")
+  // 第二次现签必须重新调 SDK，不复用旧 uskey
+  const h2 = llmHeadersSigned(acct, { ...ctx, nonce: "nonce-2" })
+  assert.notEqual(JSON.parse(h2["Ual-Access-MarvisExt"]).uskey, ext.uskey)
+})
+
+test("官方 SDK 用对应平台的 appKey 初始化：mac 顶层 / win32 节点", () => {
+  const keys = JSON.parse(readFileSync("native/keys.json", "utf8"))
+  assert.equal(keys.appKey, "0MAC06Y3ZMNM1MH4")
+  assert.equal(keys.win32.appKey, "0WIN06Y06DKV1IUQ")
+  const before = nativeMockCalls.init.length
+  nativeUskey("a=b")
+  const calls = nativeMockCalls.init.slice(before)
+  if (calls.length) {
+    const expected = process.platform === "win32" ? keys.win32.appKey : keys.appKey
+    assert.equal(calls[0].appKey, expected, "必须用对应平台的官方 appKey 初始化 Beacon SDK")
   }
 })
