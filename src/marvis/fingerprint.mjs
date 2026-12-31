@@ -83,6 +83,12 @@ let beaconFailReason = ""
  * @returns {{ getUskey: Function, getQimei: Function } | null}
  */
 function tryBeacon() {
+  // 环境变量关闭必须对所有入口生效：qimei36Option() 在开关为 0 时仍会经
+  // nativeFailReason() 走到这里，旧实现会在此悄悄加载原生 SDK 并联网上报。
+  if (process.env.MARVIS_NATIVE_FINGERPRINT === "0") {
+    beaconFailReason = "已通过环境变量 MARVIS_NATIVE_FINGERPRINT=0 禁用原生指纹"
+    return null
+  }
   if (beaconTried) return beacon
   beaconTried = true
   const isMac = process.platform === "darwin"

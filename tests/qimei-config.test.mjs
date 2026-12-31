@@ -1,3 +1,4 @@
+import { nativeGuard } from "./offline-guard.mjs"
 import test from "node:test"
 import assert from "node:assert/strict"
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs"
@@ -123,6 +124,7 @@ test("有效 qimei36 配置 → 正常出网，请求头使用夹具指纹", asy
       assert.equal(s.calls.length, 1)
       const ext = JSON.parse(new Headers(s.calls[0].init.headers).get("Ual-Access-MarvisExt"))
       assert.equal(ext.qimei36, TEST_QIMEI, "实际发出的头必须用配置里的真指纹")
+      assert.equal(nativeGuard.attempts.length, 0, "离线测试不得尝试加载原生库")
     } finally {
       s.restore()
     }

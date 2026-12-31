@@ -1,5 +1,7 @@
 // 所有 loader 测试共用：把 HOME 指到一个带合法夹具指纹的临时目录。
 // 生产代码在缺配置时 fail-closed；测试必须显式提供假配置，不能依赖开发机的真配置。
+// 先装原生库加载拦截：隔离不靠环境变量开关单独兜底（见 offline-guard.mjs）。
+import "./offline-guard.mjs"
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"

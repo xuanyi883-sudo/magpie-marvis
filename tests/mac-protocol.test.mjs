@@ -1,3 +1,4 @@
+import { nativeGuard } from "./offline-guard.mjs"
 import test from "node:test"
 import assert from "node:assert/strict"
 import { createDecipheriv } from "node:crypto"
@@ -143,7 +144,8 @@ test("请求头形状对齐 MarvisHost 观察到的字段", async () => {
       assert.ok(h.get("Marvis-Nonce"), "Marvis-Nonce 必须有值")
       assert.equal(h.has("Ual-Access-Login-Appid"), false)
       assert.equal(h.has("Marvis-Gateway-Version"), false)
-      assert.equal(h.get("X-Stainless-OS"), process.platform === "darwin" ? "Darwin" : "Windows")
+      const expectedPlatform = process.platform === "darwin" ? "Darwin" : "Windows"
+      assert.equal(h.get("X-Stainless-OS"), expectedPlatform)
 
       const ext = JSON.parse(h.get("Ual-Access-MarvisExt"))
       assert.deepEqual(Object.keys(ext), [
@@ -153,9 +155,14 @@ test("请求头形状对齐 MarvisHost 观察到的字段", async () => {
       assert.equal(ext.qimei36, TEST_QIMEI)
       assert.equal(ext.reqScene, 0)
       assert.equal(ext.nonce, h.get("Marvis-Nonce"))
-      assert.equal(ext.clientPlatform, "Windows")
+      assert.equal(ext.clientPlatform, expectedPlatform, "MarvisExt 平台必须与 X-Stainless-OS 一致")
+      if (process.platform === "darwin") {
+        assert.match(ext.osVersion, /^Darwin-/, "mac 上 osVersion 必须来自真实系统")
+        assert.ok(!ext.osVersion.startsWith("Windows"), "mac 上不得再发 Windows osVersion")
+      }
       assert.equal(ext.clientVersion, "1.60.3111", "keys.json 随仓库分发，版本以它为准")
       assert.equal(ext.clientPlatformVersion, "1.60.3111", "keys.json 随仓库分发，版本以它为准")
+      assert.equal(nativeGuard.attempts.length, 0, "离线测试不得尝试加载原生库")
     } finally {
       s.restore()
     }

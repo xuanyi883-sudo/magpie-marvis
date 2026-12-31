@@ -518,14 +518,19 @@ export function loaderHook(input, options = {}) {
         const firstLine = firstLineOption(input, options)
         const url = typeof target === "string" ? target : target instanceof URL ? target.href : target.url
 
+        // 补全地址先去掉结尾斜杠再匹配：`…/chat/completions/`、`…/messages/`、`…/responses/`
+        // 以及带 query 的尾斜杠写法也必须进签名 / 冷却守卫，不能从放行分支裸出网。
+        // 只归一化用于匹配的副本，实际出网仍用原始 target / url。
+        const matchableUrl = url.replace(/\/+(?=[?#]|$)/, "")
         // 非补全请求（/models 之类）原样放行 —— 上游没有这个端点，交给上层兜底。
         // 三种补全协议都要进来：/chat/completions、/messages（Anthropic）、/responses，
         // 否则那两种协议下「每个请求都改写首行」等于空操作（issue #62）。
-        if (!/\/(?:chat\/completions|messages|responses)\b(?!\/)/.test(url)) {
+        if (!/\/(?:chat\/completions|messages|responses)\b(?!\/)/.test(matchableUrl)) {
           return fetch(target, init)
         }
 
-        // 设备级风控冷却：命中后本地直接拒绝，不再让宿主跨账号重试放大。
+        // 设备级风控冷却：命中后本地直接拒绝。宿主对 403 仍会跨账号重试，
+        // 但每一次重试都在这里被拦下、不再出网，真正防放大的是这条本地冷却。
         // ⚠ 上游按 qimei36 设备指纹判定，必须传真指纹而不是 openid ——
         //   否则 5 个账号各记各的冷却，一个到期就发一发，轮流把同一枚指纹的封禁顶长。
         const deviceQimei = await qimei36Option().catch(() => "")
@@ -796,7 +801,8 @@ export function loaderHook(input, options = {}) {
         // 风控优先于 401：4100404 偶尔带 401 状态或「未登录」字样，
         // 若先判登录态会误报 sign_in_expired，且漏记设备冷却让宿主跨账号继续打。
         if (RISK_BLOCK.test(text)) {
-          // 上游明确风控：记录设备级冷却，本地 403 fail-fast，避免宿主跨账号重试放大。
+          // 上游明确风控：记录设备级冷却。本地 403 fail-fast 只停插件自身重试；
+          // 宿主仍会跨账号重试，靠设备级冷却把后续重试全部本地拦下、不再出网放大。
           return riskBlockedResponse(text)
         }
         if (AUTH_EXPIRED.test(text) || response.status === 401) {
