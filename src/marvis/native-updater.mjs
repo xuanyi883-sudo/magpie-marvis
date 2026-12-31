@@ -99,7 +99,8 @@ export function activeNativeDir(platform = process.platform) {
     // 缓存必须整套齐全才切换，缺一个 DLL 也不能当成可用目录
     if (files.every((f) => existsSync(join(dir, f)))) return dir
   }
-  return platform === "win32" ? join(BUNDLED_NATIVE_DIR, "win32") : BUNDLED_NATIVE_DIR
+  // 非 macOS 一律用 win32 子目录（与 fingerprint.mjs 的原有选择一致，Linux CI 也走这条）
+  return platform === "darwin" ? BUNDLED_NATIVE_DIR : join(BUNDLED_NATIVE_DIR, "win32")
 }
 
 /** keys.json 的有效路径：缓存高版本用缓存，否则用自带 */
