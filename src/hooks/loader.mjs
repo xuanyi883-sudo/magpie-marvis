@@ -124,12 +124,16 @@ const FALLBACK_FIRST_LINE = "You are Marvis, Tencent's AI assistant."
  */
 async function qimei36Option() {
   // 原生 Beacon 能出真值就优先用，macOS 与 Windows 一致；没装原生库才读配置文件。
+  let native = ""
+  let reason = ""
   if (process.env.MARVIS_NATIVE_FINGERPRINT !== "0") {
     // Windows 版 SDK 的 qimei 是异步算的（约 1 秒），等它就绪；macOS 上立刻返回。
-    const native = await nativeQimei36Ready()
+    native = await nativeQimei36Ready()
     if (/^[0-9a-f]{36}$/.test(native)) return native
+    reason = nativeFailReason()
+  } else {
+    reason = "已通过环境变量 MARVIS_NATIVE_FINGERPRINT=0 禁用原生指纹"
   }
-  const reason = nativeFailReason()
   const hint = reason
     ? `原生 Beacon 没能算出指纹（${reason}）。请在 ~/.config/magpie-trae/marvis-qimei.json 写入 36 位十六进制 qimei36`
     : "请在 ~/.config/magpie-trae/marvis-qimei.json 写入 36 位十六进制 qimei36"
@@ -518,17 +522,28 @@ export function loaderHook(input, options = {}) {
         const firstLine = firstLineOption(input, options)
         const url = typeof target === "string" ? target : target instanceof URL ? target.href : target.url
 
+        // 补全地址先去掉结尾斜杠再匹配：`…/chat/completions/`、`…/messages/`、`…/responses/`
+        // 以及带 query 的尾斜杠写法也必须进签名 / 冷却守卫，不能从放行分支裸出网。
+        // 只归一化用于匹配的副本，实际出网仍用原始 target / url。
+        const matchableUrl = url.replace(/\/+(?=[?#]|$)/, "")
         // 非补全请求（/models 之类）原样放行 —— 上游没有这个端点，交给上层兜底。
         // 三种补全协议都要进来：/chat/completions、/messages（Anthropic）、/responses，
         // 否则那两种协议下「每个请求都改写首行」等于空操作（issue #62）。
-        if (!/\/(?:chat\/completions|messages|responses)\b(?!\/)/.test(url)) {
+        if (!/\/(?:chat\/completions|messages|responses)\b(?!\/)/.test(matchableUrl)) {
           return fetch(target, init)
         }
 
-        // 设备级风控冷却：命中后本地直接拒绝，不再让宿主跨账号重试放大。
+        // 设备级风控冷却：命中后本地直接拒绝。宿主对 403 仍会跨账号重试，
+        // 但每一次重试都在这里被拦下、不再出网，真正防放大的是这条本地冷却。
         // ⚠ 上游按 qimei36 设备指纹判定，必须传真指纹而不是 openid ——
         //   否则 5 个账号各记各的冷却，一个到期就发一发，轮流把同一枚指纹的封禁顶长。
-        const deviceQimei = await qimei36Option().catch(() => "")
+        // 指纹拿不到就明确报 header_unavailable，不要让请求带着空指纹往下走到网关。
+        let deviceQimei
+        try {
+          deviceQimei = await qimei36Option()
+        } catch (err) {
+          return errorResponse(503, "header_unavailable", `请求头构造失败：${err?.message ?? err}`)
+        }
         // 所有账号、所有模型共用一道闸门：先排队再检查冷却，避免同一毫秒并发
         // 一起通过冷却检查、一起出网把设备打进 4100404（2026-12-25 22:31:21 实测）。
         // 闸门只占住「发起点」这一刻，不包住完整响应：
@@ -796,7 +811,8 @@ export function loaderHook(input, options = {}) {
         // 风控优先于 401：4100404 偶尔带 401 状态或「未登录」字样，
         // 若先判登录态会误报 sign_in_expired，且漏记设备冷却让宿主跨账号继续打。
         if (RISK_BLOCK.test(text)) {
-          // 上游明确风控：记录设备级冷却，本地 403 fail-fast，避免宿主跨账号重试放大。
+          // 上游明确风控：记录设备级冷却。本地 403 fail-fast 只停插件自身重试；
+          // 宿主仍会跨账号重试，靠设备级冷却把后续重试全部本地拦下、不再出网放大。
           return riskBlockedResponse(text)
         }
         if (AUTH_EXPIRED.test(text) || response.status === 401) {

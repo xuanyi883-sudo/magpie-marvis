@@ -12,11 +12,11 @@
 
 import { createHash, randomUUID } from "node:crypto"
 import { readFileSync } from "node:fs"
+import { release as osRelease } from "node:os"
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
-import { mintUskey, deriveQimei36, deriveDev18 } from "./uskey.mjs"
 import { ACCESS_KEY, BUSINESS_ID, CLIENT, BROWSER_UA, BASE } from "../context.mjs"
-import { uskeyOf, qimei36 } from "./fingerprint.mjs"
+import { nativeUskey, qimei36, USKEY_BUS_ID } from "./fingerprint.mjs"
 import { installedClientVersions } from "./client-version.mjs"
 
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -26,26 +26,43 @@ const CHAT_SCENE = "agent_chat"
 const CHAT_AGENT_TAG = "main"
 const CHAT_LOGIN_TYPE = "6"
 const CHAT_REQ_SCENE = 0
-const CHAT_CLIENT_PLATFORM = "Windows"
+
+/** X-Stainless-Arch 用真实芯片架构，不能再在 arm64 mac 上报 amd64 */
+function stainlessArchOf(arch) {
+  if (arch === "arm64") return "arm64"
+  if (arch === "x64") return "x64"
+  return `other:${arch}`
+}
 
 /**
- * 平台协议常量。macOS 的默认值来自官方 Marvis 1.60.3111 安装包；env 可覆盖。
- * Windows 版本号沿用现有值（没有本次 Mac 安装包证据可替换）。
+ * 平台协议常量。macOS 的 appKey / 版本号来自官方 Marvis 1.60.3111 安装包；env 可覆盖。
+ *
+ * ⚠ 平台画像必须自洽（2026-12-31 4100404 排查）：
+ *   · MarvisExt.clientPlatform 与 X-Stainless-OS 同源（mac 都是 Darwin，Windows 都是 Windows）；
+ *   · osVersion 取自真实系统（mac 是 `Darwin-<内核版本>`，来自 os.release()）；
+ *   · X-Stainless-Arch 在 mac 上与真实芯片架构一致。
+ *   官方 mac 主聊天请求由安装包外的进程拼装，精确字面量未能静态确认；
+ *   这里只消除「一边报 Darwin 一边报 Windows」的自相矛盾，不宣称单独治好 4100404。
+ * Windows 版本号沿用现有值（没有本次 Mac 安装包证据可替换），Windows 画像保持原样。
  */
 const PROTOCOL = process.platform === "darwin" ? {
   appKey: "0MAC06Y3ZMNM1MH4",
   clientVersion: "1.60.3111",
   platformVersion: "1.60.3111",
-  osVersion: "Windows-10-10.0.26200",
+  clientPlatform: "Darwin",
+  osVersion: `Darwin-${osRelease()}`,
   stainlessOS: "Darwin",
+  stainlessArch: stainlessArchOf(process.arch),
 } : {
   appKey: "0WIN06Y06DKV1IUQ",
   // Windows 版本对齐 pigman18 2026-12-25 实测：Application 1.60.3800.108 /
   // MarvisAgent 1.60.3800.870；实际随本机客户端日志与安装目录再动态覆盖。
   clientVersion: "1.60.3800.870",
   platformVersion: "1.60.3800.92",
+  clientPlatform: "Windows",
   osVersion: "Windows-10-10.0.26200",
   stainlessOS: "Windows",
+  stainlessArch: "other:amd64",
 }
 
 /**
@@ -111,12 +128,12 @@ export function marvisExt(acct, opts = {}) {
     ...(qimei ? { qimei36: qimei } : {}),
     osVersion: cfg.osVersion,
     guid: acct.guid ?? "",
-    uskey: opts.uskey ?? uskeyOf(BUSINESS_ID),
+    uskey: opts.uskey ?? nativeUskey(`businessId=${BUSINESS_ID}`),
     nonce: String(opts.nonce ?? randomUUID()),
     reqScene: CHAT_REQ_SCENE,
     taskType: "user",
     clientVersion: acct.clientVersion ?? cfg.clientVersion,
-    clientPlatform: CHAT_CLIENT_PLATFORM,
+    clientPlatform: cfg.clientPlatform,
     clientPlatformVersion: cfg.platformVersion,
     isIoa: false,
   })
@@ -147,7 +164,7 @@ export function llmHeaders(acct, opts = {}) {
     "X-Stainless-Lang": "python",
     "X-Stainless-Package-Version": "2.32.0",
     "X-Stainless-OS": cfg.stainlessOS,
-    "X-Stainless-Arch": "other:amd64",
+    "X-Stainless-Arch": cfg.stainlessArch,
     "X-Stainless-Runtime": "CPython",
     "X-Stainless-Runtime-Version": "3.11.9",
     "X-Stainless-Async": "async:asyncio",
@@ -220,9 +237,9 @@ export const CHAT_URL = `${BASE}/v1/chat/completions`
 /**
  * 签名版请求头（2026-11-18 上游 uskey 门禁后必需）。
  *
- * 与 llmHeaders() 的区别：uskey 按本次请求的 bus_info 现签，七字段与
- * 最终请求头/请求体一字不差。nonce / conversationId / responseId 只生成
- * 一次，由调用方透传，保证签名与请求头一致。
+ * 与 llmHeaders() 的区别：uskey 由官方 Beacon SDK 按本次请求的 busInfo 现签，
+ * 七字段与最终请求头/请求体一字不差。nonce / conversationId / responseId 只生成
+ * 一次，由调用方透传，保证签名与请求头一致。macOS 与 Windows 走同一个 nativeUskey()。
  *
  * @param {object} acct 账号 { openid, accessToken, guid, loginType }
  * @param {{ scene, agentTag, conversationId, responseId, model, nonce,
@@ -238,11 +255,10 @@ export function llmHeadersSigned(acct, ctx = {}) {
   const nonce = String(ctx.nonce ?? randomUUID())
   if (!model) throw new Error("签名需要请求体里的 model")
 
-  const accountKey = String(acct.openid ?? acct.guid ?? "")
-  const qimei = String(ctx.qimei36 ?? deriveQimei36(accountKey))
-  const dev18 = deriveDev18(accountKey, qimei)
-  const cfg = protocolConfig()
-
+  const qimei = String(ctx.qimei36 ?? "")
+  if (!/^[0-9a-f]{36}$/.test(qimei)) {
+    throw new Error("签名需要真实 qimei36（由官方 Beacon SDK 或配置文件提供）")
+  }
   const busInfo = [
     "marvisAgentTag=" + agentTag,
     "marvisConversationID=" + conversationId,
@@ -252,7 +268,8 @@ export function llmHeadersSigned(acct, ctx = {}) {
     "nonce=" + nonce,
     "originOpenID=" + openid,
   ].join("&")
-  const uskey = mintUskey({ qimei36: qimei, busInfo, busId: cfg.appKey, dev18 })
+  // macOS 与 Windows 同理：交给官方 Beacon SDK 现签，不再用 Windows 模板本地伪造。
+  const uskey = nativeUskey(busInfo, USKEY_BUS_ID)
   const ext = marvisExt(acct, { nonce, qimei36: qimei, uskey })
 
   return {

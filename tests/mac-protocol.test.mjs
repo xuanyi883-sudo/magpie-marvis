@@ -1,3 +1,5 @@
+import "./offline-home.mjs"
+import { nativeGuard, nativeMockCalls } from "./offline-guard.mjs"
 import test from "node:test"
 import assert from "node:assert/strict"
 import { createDecipheriv } from "node:crypto"
@@ -79,7 +81,6 @@ const AUTH = Object.freeze({
 function withTempHome(fn) {
   const home = mkdtempSync(join(tmpdir(), "marvis-protocol-test-"))
   const oldNative = process.env.MARVIS_NATIVE_FINGERPRINT
-  process.env.MARVIS_NATIVE_FINGERPRINT = '0'
   const oldHome = process.env.HOME
   const oldDisable = process.env.MARVIS_COOLDOWN_DISABLE
   process.env.HOME = home
@@ -143,7 +144,8 @@ test("请求头形状对齐 MarvisHost 观察到的字段", async () => {
       assert.ok(h.get("Marvis-Nonce"), "Marvis-Nonce 必须有值")
       assert.equal(h.has("Ual-Access-Login-Appid"), false)
       assert.equal(h.has("Marvis-Gateway-Version"), false)
-      assert.equal(h.get("X-Stainless-OS"), process.platform === "darwin" ? "Darwin" : "Windows")
+      const expectedPlatform = process.platform === "darwin" ? "Darwin" : "Windows"
+      assert.equal(h.get("X-Stainless-OS"), expectedPlatform)
 
       const ext = JSON.parse(h.get("Ual-Access-MarvisExt"))
       assert.deepEqual(Object.keys(ext), [
@@ -153,25 +155,38 @@ test("请求头形状对齐 MarvisHost 观察到的字段", async () => {
       assert.equal(ext.qimei36, TEST_QIMEI)
       assert.equal(ext.reqScene, 0)
       assert.equal(ext.nonce, h.get("Marvis-Nonce"))
-      assert.equal(ext.clientPlatform, "Windows")
+      assert.equal(ext.clientPlatform, expectedPlatform, "MarvisExt 平台必须与 X-Stainless-OS 一致")
+      if (process.platform === "darwin") {
+        assert.match(ext.osVersion, /^Darwin-/, "mac 上 osVersion 必须来自真实系统")
+        assert.ok(!ext.osVersion.startsWith("Windows"), "mac 上不得再发 Windows osVersion")
+      }
       assert.equal(ext.clientVersion, "1.60.3111", "keys.json 随仓库分发，版本以它为准")
       assert.equal(ext.clientPlatformVersion, "1.60.3111", "keys.json 随仓库分发，版本以它为准")
+      assert.equal(nativeGuard.attempts.length, 0, "离线测试不得加载真实原生库")
+      const lastCall = nativeMockCalls.getUskey.at(-1)
+      assert.equal(lastCall.busId, "7800255", "uskey 业务号必须是官方 uskey_busi_id")
+      assert.match(lastCall.busInfo, /model=deepseek-v4\.1-flash-official/, "busInfo 与请求体一致")
+      assert.match(ext.uskey, /^MOCK_NATIVE_USKEY:/, "uskey 必须来自官方 SDK")
     } finally {
       s.restore()
     }
   })
 })
 
-test("签名使用平台默认 appKey 和版本号", () => {
+test("签名经官方 SDK、业务号为 7800255", () => {
   const acct = {
     openid: "0".repeat(32), accessToken: "tok", guid: "g".repeat(32),
   }
   const qimei36 = "0123456789abcdef012345673000deadbeef"
+  const before = nativeMockCalls.getUskey.length
   const h = llmHeadersSigned(acct, { model: "main-auto", nonce: "nonce-1", qimei36 })
   const ext = JSON.parse(h["Ual-Access-MarvisExt"])
   assert.equal(ext.clientVersion, "1.60.3111", "keys.json 随仓库分发，版本以它为准")
   assert.equal(ext.clientPlatformVersion, "1.60.3111", "keys.json 随仓库分发，版本以它为准")
-  assert.equal(tlvBusId(ext.uskey, deriveDev18(acct.openid, qimei36)), "0MAC06Y3ZMNM1MH4", "appKey 以 keys.json 为准")
+  assert.match(ext.uskey, /^MOCK_NATIVE_USKEY:/, "不得再本地自签 uskey")
+  const call = nativeMockCalls.getUskey[before]
+  assert.equal(call.busId, "7800255", "官方 uskey_busi_id，不是 qimei appKey")
+  assert.equal(call.busInfo, "marvisAgentTag=main&marvisConversationID=&marvisResponseID=&marvisScene=agent_chat&model=main-auto&nonce=nonce-1&originOpenID=" + acct.openid)
 })
 
 test("连续风控只出网一次，冷却期内本地 403 不再发请求", async () => {

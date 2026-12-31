@@ -1,3 +1,5 @@
+import "./offline-home.mjs"
+import { nativeGuard } from "./offline-guard.mjs"
 import test from "node:test"
 import assert from "node:assert/strict"
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs"
@@ -22,14 +24,18 @@ const AUTH = Object.freeze({
 function withTempHome(fn) {
   const home = mkdtempSync(join(tmpdir(), "marvis-qimei-test-"))
   const oldNative = process.env.MARVIS_NATIVE_FINGERPRINT
-  process.env.MARVIS_NATIVE_FINGERPRINT = '0'
+  const oldConfigOnly = process.env.MARVIS_OFFLINE_CONFIG_ONLY
   const oldHome = process.env.HOME
+  // 这组用例专门验证配置文件分支：假 SDK 不出指纹，只能读配置文件
+  process.env.MARVIS_OFFLINE_CONFIG_ONLY = "1"
   process.env.HOME = home
   return Promise.resolve()
     .then(() => fn(home))
     .finally(() => {
       if (oldNative === undefined) delete process.env.MARVIS_NATIVE_FINGERPRINT
       else process.env.MARVIS_NATIVE_FINGERPRINT = oldNative
+      if (oldConfigOnly === undefined) delete process.env.MARVIS_OFFLINE_CONFIG_ONLY
+      else process.env.MARVIS_OFFLINE_CONFIG_ONLY = oldConfigOnly
       if (oldHome === undefined) delete process.env.HOME
       else process.env.HOME = oldHome
       rmSync(home, { recursive: true, force: true })
@@ -123,6 +129,8 @@ test("有效 qimei36 配置 → 正常出网，请求头使用夹具指纹", asy
       assert.equal(s.calls.length, 1)
       const ext = JSON.parse(new Headers(s.calls[0].init.headers).get("Ual-Access-MarvisExt"))
       assert.equal(ext.qimei36, TEST_QIMEI, "实际发出的头必须用配置里的真指纹")
+      assert.equal(nativeGuard.attempts.length, 0, "离线测试不得加载真实原生库")
+      assert.ok(typeof ext.uskey === "string" && ext.uskey.length > 0, "实际发出的头必须带 uskey")
     } finally {
       s.restore()
     }
