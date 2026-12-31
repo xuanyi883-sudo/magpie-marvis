@@ -16,7 +16,7 @@ import { release as osRelease } from "node:os"
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { ACCESS_KEY, BUSINESS_ID, CLIENT, BROWSER_UA, BASE } from "../context.mjs"
-import { nativeUskey, uskeyOf, qimei36, USKEY_BUS_ID } from "./fingerprint.mjs"
+import { nativeUskey, qimei36, USKEY_BUS_ID } from "./fingerprint.mjs"
 import { installedClientVersions } from "./client-version.mjs"
 
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -259,8 +259,6 @@ export function llmHeadersSigned(acct, ctx = {}) {
   if (!/^[0-9a-f]{36}$/.test(qimei)) {
     throw new Error("签名需要真实 qimei36（由官方 Beacon SDK 或配置文件提供）")
   }
-  const cfg = protocolConfig()
-
   const busInfo = [
     "marvisAgentTag=" + agentTag,
     "marvisConversationID=" + conversationId,

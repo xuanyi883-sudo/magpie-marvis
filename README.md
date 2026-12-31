@@ -24,7 +24,7 @@ magpie plugin add github:xuanyi883-sudo/magpie-marvis
 
 必需。上游从 2026-11-18 起要求每个请求带一枚真 qimei36，随机串和合成值一律返回 `4100404`。
 
-这枚值**不是我们算的，是官方 Marvis 客户端在它的 Beacon SDK 里算的**，而且和这台机器绑定。仓库已经把官方 macOS 版和 Windows 版 Beacon SDK 分别打包进 `native/` 和 `native/win32/`，两个平台装上插件就能自动算本机真指纹，什么都不用填。
+这枚值**不是我们算的，是官方 Marvis 客户端在它的 Beacon SDK 里算的**，而且和这台机器绑定。仓库已经把官方 macOS 版和 Windows 版 Beacon SDK 分别打包进 `native/` 和 `native/win32/`，两个平台装上插件就能自动算本机真指纹，什么都不用填。每个请求的 uskey 同样由这套 SDK 现签（业务号 `7800255`），不再用本地模板伪造；拿不到官方签名就直接报错，不会拿合成值发请求。
 
 三条实测结论（2026-12-23，两个账号对照）：
 
