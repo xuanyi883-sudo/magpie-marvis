@@ -160,8 +160,8 @@ test("请求头形状对齐 MarvisHost 观察到的字段", async () => {
         assert.match(ext.osVersion, /^Darwin-/, "mac 上 osVersion 必须来自真实系统")
         assert.ok(!ext.osVersion.startsWith("Windows"), "mac 上不得再发 Windows osVersion")
       }
-      assert.equal(ext.clientVersion, "1.60.3111", "keys.json 随仓库分发，版本以它为准")
-      assert.equal(ext.clientPlatformVersion, "1.60.3111", "keys.json 随仓库分发，版本以它为准")
+      assert.equal(ext.clientVersion, "1.60.3218", "keys.json 随仓库分发，版本以它为准")
+      assert.equal(ext.clientPlatformVersion, "1.60.3218", "keys.json 随仓库分发，版本以它为准")
       assert.equal(nativeGuard.attempts.length, 0, "离线测试不得加载真实原生库")
       const lastCall = nativeMockCalls.getUskey.at(-1)
       assert.equal(lastCall.busId, "7800255", "uskey 业务号必须是官方 uskey_busi_id")
@@ -181,8 +181,8 @@ test("签名经官方 SDK、业务号为 7800255", () => {
   const before = nativeMockCalls.getUskey.length
   const h = llmHeadersSigned(acct, { model: "main-auto", nonce: "nonce-1", qimei36 })
   const ext = JSON.parse(h["Ual-Access-MarvisExt"])
-  assert.equal(ext.clientVersion, "1.60.3111", "keys.json 随仓库分发，版本以它为准")
-  assert.equal(ext.clientPlatformVersion, "1.60.3111", "keys.json 随仓库分发，版本以它为准")
+  assert.equal(ext.clientVersion, "1.60.3218", "keys.json 随仓库分发，版本以它为准")
+  assert.equal(ext.clientPlatformVersion, "1.60.3218", "keys.json 随仓库分发，版本以它为准")
   assert.match(ext.uskey, /^MOCK_NATIVE_USKEY:/, "不得再本地自签 uskey")
   const call = nativeMockCalls.getUskey[before]
   assert.equal(call.busId, "7800255", "官方 uskey_busi_id，不是 qimei appKey")

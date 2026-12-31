@@ -21,7 +21,7 @@ import { installedClientVersions } from "./client-version.mjs"
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 
-/** 聊天请求形状对齐 Marvis 1.60.3111 Mac 客户端观察值 */
+/** 聊天请求形状对齐 Marvis 1.60.3218 Mac 客户端观察值 */
 const CHAT_SCENE = "agent_chat"
 const CHAT_AGENT_TAG = "main"
 const CHAT_LOGIN_TYPE = "6"
@@ -35,7 +35,7 @@ function stainlessArchOf(arch) {
 }
 
 /**
- * 平台协议常量。macOS 的 appKey / 版本号来自官方 Marvis 1.60.3111 安装包；env 可覆盖。
+ * 平台协议常量。macOS 的 appKey / 版本号来自官方 Marvis 1.60.3218 安装包；env 可覆盖。
  *
  * ⚠ 平台画像必须自洽（2026-12-31 4100404 排查）：
  *   · MarvisExt.clientPlatform 与 X-Stainless-OS 同源（mac 都是 Darwin，Windows 都是 Windows）；
@@ -47,8 +47,8 @@ function stainlessArchOf(arch) {
  */
 const PROTOCOL = process.platform === "darwin" ? {
   appKey: "0MAC06Y3ZMNM1MH4",
-  clientVersion: "1.60.3111",
-  platformVersion: "1.60.3111",
+  clientVersion: "1.60.3218",
+  platformVersion: "1.60.3218",
   clientPlatform: "Darwin",
   osVersion: `Darwin-${osRelease()}`,
   stainlessOS: "Darwin",
@@ -142,7 +142,7 @@ export function marvisExt(acct, opts = {}) {
 /**
  * 模型网关的完整请求头。
  *
- * 字段名与字段顺序对齐 Marvis 1.60.3111 Mac 安装包 `MarvisHost` 里观察到的集合：
+ * 字段名与字段顺序对齐 Marvis 1.60.3218 Mac 安装包 `MarvisHost` 里观察到的集合：
  *   Ual-Access-Openid / Access-Token / Login-Type / Login-Appid / Requestid / MarvisExt
  *   Marvis-Scene / AgentTag / Conversation-ID / Response-ID / Gateway-Version / Nonce
  *
