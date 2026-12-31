@@ -19,6 +19,7 @@ import { existsSync, readFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { protocolConfig } from "./protocol.mjs"
+import { activeNativeDir, activeKeysPath, checkNativeUpdate } from "./native-updater.mjs"
 
 const require = createRequire(import.meta.url)
 
@@ -52,42 +53,30 @@ export const USKEY_BUS_ID = "7800255"
 /** 上一次 uskey 是从官方 SDK 出的，还是退回本地自签的（诊断用） */
 let uskeySource = "unset"
 
-/** native/keys.json 的 appKey —— 官方安装包装配的真实值，与平台一致 */
+/** 当前生效的 keys.json（缓存高版本优先，否则内置） */
 function keysJson() {
+  const platform = process.platform
   try {
-    return JSON.parse(readFileSync(join(NATIVE_DIR, "keys.json"), "utf8")) ?? {}
+    const file = activeKeysPath(platform)
+    const parsed = JSON.parse(readFileSync(file, "utf8")) ?? {}
+    return platform === "win32" ? (parsed.win32 ?? parsed) : parsed
   } catch {
     return {}
   }
 }
 
-/** Windows 的 appVersion —— 本机客户端版本优先，其次 native/keys.json，最后内置默认 */
+/** Windows 的 appVersion —— 本机客户端版本优先，其次 keys.json，最后内置默认 */
 function winAppVersion() {
   const installed = protocolConfig().clientVersion
   if (installed && installed !== "1.60.3800.870") return installed
-  try {
-    const file = join(NATIVE_DIR, "keys.json")
-    const parsed = JSON.parse(readFileSync(file, "utf8"))
-    const v = parsed?.win32?.clientVersion
-    if (typeof v === "string" && v.trim()) return v.trim()
-  } catch {
-    /* 没有就退回默认 */
-  }
-  return APP_VERSION_WIN
+  const v = keysJson().clientVersion
+  return typeof v === "string" && v.trim() ? v.trim() : APP_VERSION_WIN
 }
 
-/** macOS 的 appVersion —— 从 native/keys.json 读；没有就用协议层的默认版本 */
+/** macOS 的 appVersion —— 从生效的 keys.json 读；没有就用协议层的默认版本 */
 function macAppVersion() {
-  try {
-    const file = join(NATIVE_DIR, "keys.json")
-    const parsed = JSON.parse(readFileSync(file, "utf8"))
-    if (parsed && typeof parsed.clientVersion === "string" && parsed.clientVersion.trim()) {
-      return parsed.clientVersion.trim()
-    }
-  } catch {
-    /* 没有就退回默认 */
-  }
-  return protocolConfig().clientVersion
+  const v = keysJson().clientVersion
+  return typeof v === "string" && v.trim() ? v.trim() : protocolConfig().clientVersion
 }
 
 /** @type {{ getUskey: Function, getQimei: Function } | null} */
@@ -110,7 +99,8 @@ function tryBeacon() {
   if (beaconTried) return beacon
   beaconTried = true
   const isMac = process.platform === "darwin"
-  const dir = isMac ? NATIVE_DIR : WIN32_DIR
+  // 缓存里有更高版本就用缓存，否则用随插件分发的自带库。
+  const dir = activeNativeDir()
   const required = isMac ? REQUIRED_MAC : REQUIRED_WIN
   try {
     const missing = required.filter((f) => !existsSync(join(dir, f)))

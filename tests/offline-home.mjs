@@ -17,6 +17,8 @@ process.env.HOME = home
 // 既不加载真实 .node，也不改生产代码的开关语义。
 delete process.env.MARVIS_NATIVE_FINGERPRINT
 process.env.MARVIS_OFFLINE_NATIVE_MOCK = "1"
+// 离线测试不碰真实网络更新器
+process.env.MARVIS_NATIVE_AUTO_UPDATE = "0"
 process.on("exit", () => {
   try { rmSync(home, { recursive: true, force: true }) } catch {}
 })

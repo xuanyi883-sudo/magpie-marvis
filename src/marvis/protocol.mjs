@@ -17,6 +17,7 @@ import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { ACCESS_KEY, BUSINESS_ID, CLIENT, BROWSER_UA, BASE } from "../context.mjs"
 import { nativeUskey, qimei36, USKEY_BUS_ID } from "./fingerprint.mjs"
+import { activeKeysPath } from "./native-updater.mjs"
 import { installedClientVersions } from "./client-version.mjs"
 
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -73,7 +74,7 @@ const PROTOCOL = process.platform === "darwin" ? {
  */
 function installedKeys() {
   try {
-    const file = join(HERE, "..", "..", "native", "keys.json")
+    const file = activeKeysPath()
     const parsed = JSON.parse(readFileSync(file, "utf8"))
     if (!parsed || typeof parsed !== "object") return {}
     // Windows 用户用 native/win32/keys.json 里的值；macOS 用顶层
