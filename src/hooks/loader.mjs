@@ -16,6 +16,7 @@ import { join } from "node:path"
 import { BASE_V1, DEFAULT_MODEL, DISPLAY_BY_SLOT, PROVIDER, canonicalModelId, isUnavailableModel, FIRST_LINE_OPTION_KEY } from "../context.mjs"
 import { llmHeaders, llmHeadersSigned } from "../marvis/protocol.mjs"
 import { qimei36Ready as nativeQimei36Ready, nativeFailReason } from "../marvis/fingerprint.mjs"
+import { checkNativeUpdate } from "../marvis/native-updater.mjs"
 import { normalizeTools } from "../marvis/tool-schema.mjs"
 import { InvalidImageError, normalizeMessages } from "../marvis/images.mjs"
 import { cooldownRemainingMs, recordRiskBlock, clearRiskCooldown, deviceGate } from "../marvis/cooldown.mjs"
@@ -518,6 +519,9 @@ export function loaderHook(input, options = {}) {
       baseURL: BASE_V1,
       apiKey: "placeholder",
       fetch: async (target, init) => {
+        // 静默检查原生模块更新（每进程一次、4 秒超时、失败即退回自带库）。
+        // 不 await 不阻塞首请求；首次加载成功后下次请求自然用上新版本。
+        void checkNativeUpdate()
         // ⚠ 每次请求都现读开关：magpie 的 option() 本来就是现查的，改了立刻生效
         const firstLine = firstLineOption(input, options)
         const url = typeof target === "string" ? target : target instanceof URL ? target.href : target.url

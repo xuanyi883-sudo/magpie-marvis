@@ -3,6 +3,14 @@
 > 每个版本一节，**一条一行**，说用户能感知的变化。
 > 格式与规矩见 [UPDATING.md](./UPDATING.md)。
 
+## 0.2.92 — 2027-01-01
+
+**改（原生模块在线静默自更新）**
+
+- 新增 `native/manifest.json` 哈希清单与 `src/marvis/native-updater.mjs`：运行时静默检查仓库清单，有更高版本且每个文件 sha256 全通过才下载并缓存到 `~/.cache/magpie/marvis-native/` 生效
+- 离线、超时、哈希不符或权限不足一律安静退回仓库自带的那套原生库，绝不阻塞或打断请求；`MARVIS_NATIVE_AUTO_UPDATE=0` 可关闭
+- 同步官方 1.60.3218 的 macOS Beacon 原生二进制（`beacon_napi.node` 与 `BeaconAPI_Base.framework`），与 `keys.json` 版本一致
+
 ## 0.2.91 — 2027-01-01
 
 **改（随仓库自带的官方原生模块版本对齐）**

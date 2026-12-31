@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "clientVersion": "1.60.3218",
+  "keys": {
+    "appKey": "0MAC06Y3ZMNM1MH4",
+    "clientVersion": "1.60.3218",
+    "platformVersion": "1.60.3218",
+    "marvisVersion": "1.60.3218",
+    "agentComponentVersion": "1.0.0.10530",
+    "gatewayComponentVersion": "1.0.0.10271",
+    "win32": {
+      "appKey": "0WIN06Y06DKV1IUQ",
+      "clientVersion": "1.60.3800.870",
+      "platformVersion": "1.60.3800.92",
+      "applicationVersion": "1.60.3800.108"
+    }
+  },
+  "files": {
+    "darwin": {
+      "beacon_napi.node": "48f536412ffe2b5b9a0b2d5e7ae249c75d495017587c88ac1ae21a7cd8c73408",
+      "Frameworks/BeaconAPI_Base.framework/Versions/A/BeaconAPI_Base": "a0aa6406bd7101aa8575a44edda7140a1d8161576174c4daa9cf029b9b137ce8"
+    },
+    "win32": {
+      "beacon_napi.node": "d0d4d0e8eab5e55222ecd6e4dff636434d0d807e6d05a33ad17cd53b715a1589",
+      "qimei.dll": "cbf79f4f44ccbe6c009947d916dddd1ea136892683d54a7ec4d5dae6d9ae89c4",
+      "beacon_sdk.dll": "5c6dfe6042fea95d82f20837394377493e1f30927d031912223eb19af504dd9e",
+      "beacon_wrapper.dll": "a4e99d474df46bd8f882cf46ceca24ceab22e1471888f95d64fdf78827b85782"
+    }
+  }
+}
