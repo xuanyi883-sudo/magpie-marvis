@@ -14,7 +14,7 @@ import Module from "node:module"
 /** 记录所有非预期的原生库加载尝试；假 SDK 的正常加载不计入（naviteMockCalls 另行记录） */
 export const nativeGuard = { attempts: [] }
 /** 假 SDK 收到的调用，用于断言 busId / busInfo / init 参数 */
-export const nativeMockCalls = { init: [], getUskey: [], getQimei: 0 }
+export const nativeMockCalls = { init: [], getUskey: [], getQimei: 0, setCommonParams: null }
 
 const FAKE_QIMEI = "0123456789abcdef012345673000deadbeef"
 
@@ -23,6 +23,9 @@ function fakeBeacon(path) {
     init(opts) {
       nativeMockCalls.init.push({ path, ...opts })
       return 0
+    },
+    async setCommonParams(params) {
+      nativeMockCalls.setCommonParams = { path, ...params }
     },
     getUskey(busId, busInfo) {
       if (typeof busId !== "string" || !busId) throw new TypeError("busId must be a string")
