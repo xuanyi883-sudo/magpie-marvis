@@ -12,6 +12,9 @@ import assert from "node:assert/strict"
 import { loaderHook } from "../src/hooks/loader.mjs"
 import { resetRouteMeta } from "../src/marvis/route-meta.mjs"
 
+// 这组用例锁的是旧 HTTP 路径的行为；Observation 模板入口见 legacy-entry 相关测试
+process.env.MARVIS_LEGACY_ENTRY = "0"
+
 for (const name of ["MARVIS_MODEL_LEVEL", "MARVIS_EXPERIMENT_ID", "MARVIS_LOGIN_APPID"]) {
   delete process.env[name]
 }

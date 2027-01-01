@@ -14,7 +14,8 @@ import { existsSync, readFileSync } from "node:fs"
 import { homedir } from "node:os"
 import { join } from "node:path"
 import { BASE_V1, DEFAULT_MODEL, DISPLAY_BY_SLOT, PROVIDER, canonicalModelId, isUnavailableModel, FIRST_LINE_OPTION_KEY } from "../context.mjs"
-import { llmHeaders, llmHeadersSigned } from "../marvis/protocol.mjs"
+import { llmHeaders, llmHeadersLegacy, llmHeadersSigned } from "../marvis/protocol.mjs"
+import { buildLegacyChatBody, transformLegacyResponse, LegacyEntryError } from "../marvis/legacy-entry.mjs"
 import { rememberRouteMeta } from "../marvis/route-meta.mjs"
 import {
   qimei36Ready as nativeQimei36Ready,
@@ -88,6 +89,19 @@ const SYSTEM_REJECTED_HINT =
   "上游拒绝了 system 角色里的非空白内容（4100406 非法请求，不是密钥或登录问题）。" +
   "插件已把 system / developer 折叠成 user 角色重试一次，仍未通过；" +
   "还是失败可把 system 首行和上游原始返回带到本仓库的 issue 里。"
+
+/**
+ * Observation 模板通道被拒（4100406）时的诊断。
+ *
+ * 2027-01-02 实测：同一条官方形状的请求（官方模板 system + 注入的 user）在健康账号上 200；
+ * 这个账号先后吃了 4100404（风控）之后，同样的请求也变成 4100406 —— 账号被标记了。
+ * 所以这条 4100406 不再是「system 不对」，不要让人去改首行/换模板。
+ */
+const LEGACY_REJECTED_HINT =
+  "上游拒绝了官方 Observation 模板通道（4100406 非法请求）。请求已按官方模板形状改写" +
+  "（system 用官方模板，对话与工具折进 user 文本）；这时通常说明这个账号被上游标记了" +
+  "（实测同一请求在未标记的账号上 200、被标记的账号 4100406）——换一个 Marvis 账号登录，或稍后再试。" +
+  "原始返回见错误文本。"
 
 // ── 首行兜底（插件选项 firstLine）────────────────────────────────────
 //
@@ -554,6 +568,15 @@ export function loaderHook(input, options = {}, deps = {}) {
         if (!/\/(?:chat\/completions|messages|responses)\b(?!\/)/.test(matchableUrl)) {
           return fetch(target, init)
         }
+        // /v1/chat/completions 走旧 HTTP Observation 模板入口（见 legacy-entry.mjs）；
+        // /v1/messages、/v1/responses 保持原路（magpie 的 openai-compatible SDK 走 chat）。
+        const isChatCompletion = /\/chat\/completions\b(?!\/)/.test(matchableUrl)
+        // 旧 HTTP Observation 模板入口（默认开）；MARVIS_LEGACY_ENTRY=0 时走旧路径
+        // （给「上游改回去」留的后路；测试老行为时也会显式关掉它）。
+        const legacyEnabled = () => {
+          const raw = String(process.env.MARVIS_LEGACY_ENTRY ?? "").trim().toLowerCase()
+          return !(raw === "0" || raw === "false" || raw === "off" || raw === "no")
+        }
 
         // 上游按 qimei36 设备指纹判定风控，签名必须带真指纹。
         // 指纹拿不到就明确报 header_unavailable，不要让请求带着空指纹往下走到网关。
@@ -593,15 +616,22 @@ export function loaderHook(input, options = {}, deps = {}) {
               const parsed = JSON.parse(typeof payload === "string" ? payload : String(payload ?? ""))
               model = String(parsed?.model ?? "")
             } catch { /* 非 JSON 交给签名函数报错，不退回随机 uskey */ }
-            headers = llmHeadersSigned(creds, {
-              scene: "agent_chat",
-              agentTag: "main",
-              conversationId: randomUUID(),
-              responseId: randomUUID(),
-              model,
-              nonce: randomUUID(),
-              qimei36: opts.qimei36 || deviceQimei || await qimei36Option(),
-            })
+            const qimei36ForCall = opts.qimei36 || deviceQimei || await qimei36Option()
+            if (legacyResponseMeta) {
+              // Observation 模板通道的头部形状（scene=observation_compressor、空 AgentTag、
+              // 6 键 MarvisExt、uskey v2）—— 2027-01-02 真机实测 200 的那套（G 配置）
+              headers = llmHeadersLegacy(creds, { model, qimei36: qimei36ForCall })
+            } else {
+              headers = llmHeadersSigned(creds, {
+                scene: "agent_chat",
+                agentTag: "main",
+                conversationId: randomUUID(),
+                responseId: randomUUID(),
+                model,
+                nonce: randomUUID(),
+                qimei36: qimei36ForCall,
+              })
+            }
           } catch (err) {
             throw new HeaderUnavailable(err?.message ?? String(err))
           }
@@ -656,6 +686,15 @@ export function loaderHook(input, options = {}, deps = {}) {
             return new Response(res.body, { status: res.status, headers })
           }
           return res
+        }
+
+        /** 成功响应统一收尾：走了 Observation 模板入口的要还原 <tool_call> 文本；其余原样归一 */
+        const finalizeSuccess = async (res) => {
+          if (legacyResponseMeta) {
+            const out = await transformLegacyResponse(res, legacyResponseMeta)
+            return legacyResponseMeta.stream ? normalizeStreaming(out) : out
+          }
+          return normalizeStreaming(res)
         }
 
         /** 「4100404 时自动换机器凭证」开关（默认开；只有显式 false 才关） */
@@ -733,7 +772,7 @@ export function loaderHook(input, options = {}, deps = {}) {
           const regen = await tryRegenAndRetry(payload, deviceQimei)
           if (regen?.ok) {
             clearRegen(creds.guid)
-            return normalizeStreaming(regen.res)
+            return await finalizeSuccess(regen.res)
           }
           return riskBlockedResponse(text)
         }
@@ -747,7 +786,7 @@ export function loaderHook(input, options = {}, deps = {}) {
         const retryWithJson = async (next) => {
           try {
             const retry = await callUpstream(JSON.stringify(next))
-            if (retry.ok) return normalizeStreaming(retry)
+            if (retry.ok) return await finalizeSuccess(retry)
             let retryText = ""
             try {
               retryText = await retry.clone().text()
@@ -791,6 +830,8 @@ export function loaderHook(input, options = {}, deps = {}) {
         let systemFirstLine = ""
         /** 解析后的请求体 —— 403 兜底重试要用它重建 body */
         let requestJson = null
+        /** 旧 HTTP Observation 入口的响应转换元信息（非空 = 本次请求走了 legacy-entry） */
+        let legacyResponseMeta = null
         if (typeof body === "string") {
           // 只做标记，不改 body —— 命中与否只影响错误文案
           systemFirstLine = systemFirstLineOf(originalBody)
@@ -848,6 +889,27 @@ export function loaderHook(input, options = {}, deps = {}) {
                   changed = true
                 }
               }
+              if (isChatCompletion && legacyEnabled()) {
+                // 2027-01-01 起上游 /v1/chat/completions 只放行官方 Observation 压缩器模板：
+                // system 固定官方模板，工具定义 / 历史 / 工具结果折进 user 文本，
+                // 响应里的 <tool_call> 文本再还原成 OpenAI tool_calls（见 legacy-entry.mjs）。
+                try {
+                  const legacy = buildLegacyChatBody(json)
+                  legacyResponseMeta = {
+                    stream: legacy.stream,
+                    toolNames: legacy.toolNames,
+                    toolSchemas: legacy.toolSchemas,
+                    strategy: legacy.strategy,
+                  }
+                  json = legacy.body
+                  changed = true
+                } catch (err) {
+                  if (err instanceof LegacyEntryError) {
+                    return errorResponse(err.status, err.code, err.message)
+                  }
+                  throw err
+                }
+              }
             }
             if (changed) {
               body = JSON.stringify(json)
@@ -874,7 +936,7 @@ export function loaderHook(input, options = {}, deps = {}) {
         }
 
         if (response.ok) {
-          return normalizeStreaming(response)
+          return await finalizeSuccess(response)
         }
 
         // —— 错误分流：只读 **错误** 的 body（成功响应绝不读，见文件头 ⚠）——
@@ -904,6 +966,11 @@ export function loaderHook(input, options = {}, deps = {}) {
         //   而 403 + 这个组合目前只出现在内容过滤上（模型无权限是 400「无效模型id」）。
         //   宁可多给一句「进群」，也不要把人甩回宿主那句「API 密钥无效」。
         if (response.status === 403 && /非法请求|permission_error/i.test(text)) {
+          // Observation 模板通道也被拒：请求已是官方形状，再改 system 只会破坏白名单，
+          // 不重试；给一句专门的诊断（见 LEGACY_REJECTED_HINT 注释）。
+          if (legacyResponseMeta) {
+            return errorResponse(403, "content_filtered", LEGACY_REJECTED_HINT)
+          }
           // 4100406：上游不接受 system 角色里的非空白文本。与首行写什么无关，
           // 换首行改不掉「system 非空白」，所以这里走折叠 system → user 重试。
           if (/4100406/.test(text)) {

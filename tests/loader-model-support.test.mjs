@@ -23,6 +23,9 @@ import assert from "node:assert/strict"
 import { loaderHook, DEFAULT_MODEL } from "../src/hooks/loader.mjs"
 import { DISPLAY_BY_SLOT, MODEL_ALIASES, canonicalModelId } from "../src/context.mjs"
 
+// 这组用例锁的是旧 HTTP 路径的行为；Observation 模板入口见 legacy-entry 相关测试
+process.env.MARVIS_LEGACY_ENTRY = "0"
+
 const CHAT_URL = "https://yybadaccess.3g.qq.com/v1/chat/completions"
 
 /** 假凭据：只是形状对，值全部是测试用的假串，不会发到任何真实上游 */

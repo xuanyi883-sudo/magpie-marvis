@@ -18,6 +18,7 @@ import { fileURLToPath } from "node:url"
 import { ACCESS_KEY, BUSINESS_ID, CLIENT, BROWSER_UA, BASE } from "../context.mjs"
 import { nativeUskey, qimei36, USKEY_BUS_ID } from "./fingerprint.mjs"
 import { mintOfficialUskey } from "./official-uskey.mjs"
+import { mintUskeyV2 } from "./uskey-v2.mjs"
 import { deriveDev18 } from "./uskey.mjs"
 import { activeKeysPath } from "./native-updater.mjs"
 import { installedClientVersions } from "./client-version.mjs"
@@ -317,6 +318,80 @@ export function llmHeadersSigned(acct, ctx = {}) {
     "Marvis-Scene": scene,
     "Marvis-Nonce": nonce,
     "Ual-Access-Requestid": responseId,
+    "Ual-Access-MarvisExt": ext,
+  }
+}
+
+
+/**
+ * 旧 HTTP Observation 模板通道的请求头（2027-01-02 真机实测 200 的那套形状）。
+ *
+ * 与 llmHeadersSigned 的差别（逐项都是实测出来的）：
+ *   · scene 固定 `observation_compressor`，`Marvis-AgentTag` 为空串；
+ *   · conversationId / responseId 用 `conv_<32hex>` / `resp_<32hex>`；
+ *   · `Ual-Access-MarvisExt` 只有 6 个键：guid / uskey / nonce / reqScene:1 / taskType / clientVersion；
+ *   · uskey 用 v2 布局（uskey-v2.mjs），busInfo 不含 marvisAgentTag 段：
+ *       marvisConversationID=…&marvisResponseID=…&marvisScene=observation_compressor&model=…&nonce=…&originOpenID=…
+ *   · 不带 Marvis-Nonce / Model-Level / Experiment-Id 头。
+ *
+ * @param {{ openid: string, accessToken: string, guid: string }} acct
+ * @param {{ model: string, qimei36: string, conversationId?: string, responseId?: string, nonce?: string }} ctx
+ */
+export function llmHeadersLegacy(acct, ctx = {}) {
+  const model = String(ctx.model ?? "")
+  if (!model) throw new Error("Observation 通道需要请求体里的 model")
+  const qimei = String(ctx.qimei36 ?? "").trim().toLowerCase()
+  if (!/^[0-9a-f]{36}$/.test(qimei)) {
+    throw new Error("Observation 通道需要真实 qimei36（由官方 Beacon SDK 或配置文件提供）")
+  }
+  const openid = String(acct.openid ?? "")
+  const nonce = String(ctx.nonce ?? randomUUID())
+  const conversationId = String(ctx.conversationId ?? `conv_${randomUUID().replace(/-/g, "")}`)
+  const responseId = String(ctx.responseId ?? `resp_${randomUUID().replace(/-/g, "")}`)
+  const busInfo = [
+    "marvisConversationID=" + conversationId,
+    "marvisResponseID=" + responseId,
+    "marvisScene=observation_compressor",
+    "model=" + model,
+    "nonce=" + nonce,
+    "originOpenID=" + openid,
+  ].join("&")
+  const uskey = mintUskeyV2(qimei, busInfo)
+  const ext = JSON.stringify({
+    guid: acct.guid ?? "",
+    uskey,
+    nonce,
+    reqScene: 1,
+    taskType: "user",
+    clientVersion: "1.60.3901+155",
+  })
+  const cfg = protocolConfig()
+  const loginAppid = String(process.env.MARVIS_LOGIN_APPID ?? "").trim() || DEFAULT_LOGIN_APPID
+  return {
+    Accept: "application/json",
+    "Content-Type": "application/json",
+    "User-Agent": CLIENT,
+    "X-Stainless-Lang": "python",
+    "X-Stainless-Package-Version": "2.32.0",
+    "X-Stainless-OS": cfg.stainlessOS,
+    "X-Stainless-Arch": cfg.stainlessArch,
+    "X-Stainless-Runtime": "CPython",
+    "X-Stainless-Runtime-Version": "3.11.9",
+    "X-Stainless-Async": "async:asyncio",
+    "X-Stainless-Raw-Response": "true",
+    Authorization: "Bearer placeholder",
+    "Ual-Access-Openid": acct.openid,
+    "Ual-Access-Access-Token": acct.accessToken,
+    "Ual-Access-Login-Type": CHAT_LOGIN_TYPE,
+    "Ual-Access-Login-Appid": loginAppid,
+    "Ual-Access-Guid": acct.guid ?? "",
+    "Ual-Access-Requestid": responseId,
+    "Marvis-AgentTag": "",
+    "Marvis-Conversation-ID": conversationId,
+    "Marvis-Response-ID": responseId,
+    "Marvis-Scene": "observation_compressor",
+    "Marvis-Protocol-Version": "1000",
+    "X-Device-GUID": acct.guid ?? "",
     "Ual-Access-MarvisExt": ext,
   }
 }

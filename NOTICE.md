@@ -47,3 +47,5 @@
   - `src/marvis/qimei-wire.mjs` / `qimei-packet.mjs` / `qimei-protocol.mjs` / `qimei-sign.mjs` / `qimei-fullfake.mjs` / `qimei-presets.json` / `qimei-default.json`：4100404 自动换机器凭证用的 qimei36 申请协议（整份虚拟设备画像 → snowflake 申请）
   - `src/marvis/qimei-pool.mjs`：24 小时旧凭证池
   - `src/marvis/official-uskey.mjs` / `uskey-crypto.mjs`：纯 JS 524 uskey（加密原语源自 MiraiHub MIT 实现）
+  - `src/marvis/legacy-entry.mjs` / `observation-template.mjs`：旧 HTTP Observation 模板入口（请求折叠 + `<tool_call>` 文本还原；模板取自官方 Marvis 1.60.3218 安装包 ActionTools）
+  - uskey v2 布局（`src/marvis/uskey-v2.mjs`）与 Observation 通道请求头形状（`protocol.mjs` 的 `llmHeadersLegacy`）：取自其 docs/research/marvis-longlink-protocol.md §4 / §7 / §10.3 的实测
