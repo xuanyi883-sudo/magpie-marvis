@@ -199,12 +199,7 @@ test("非补全子路径仍原样放行：/models 与 /chat/completions/extra �
   }
 })
 
-test("带尾斜杠的请求同样进入设备冷却：命中 4100404 后第二次不再出网", async () => {
-  const dir = mkdtempSync(join(tmpdir(), "marvis-trailing-slash-cool-"))
-  const oldFile = process.env.MARVIS_COOLDOWN_FILE
-  const oldDisable = process.env.MARVIS_COOLDOWN_DISABLE
-  process.env.MARVIS_COOLDOWN_FILE = join(dir, "cooldown.json")
-  delete process.env.MARVIS_COOLDOWN_DISABLE
+test("带尾斜杠的请求同样进入签名与风控分流（不再本地暂停）", async () => {
   const before = nativeGuard.attempts.length
   const s = stubFetch(() => new Response(
     JSON.stringify({ code: 4100404, msg: "客户端通用错误:请求被风控拦截" }),
@@ -225,16 +220,11 @@ test("带尾斜杠的请求同样进入设备冷却：命中 4100404 后第二�
     const second = await l.fetch(`${CHAT_URL}/`, req)
     assert.equal(second.status, 403)
     assert.equal((await second.json()).error.code, "risk_blocked")
-    assert.equal(s.calls.length, 1, "冷却期内尾斜杠请求也不得出网")
+    assert.equal(s.calls.length, 2, "本地暂停已移除：尾斜杠请求第二次仍会出网")
     assertOnlyMockUpstream(s.calls)
     assert.equal(nativeGuard.attempts.length, before, "整个用例不得尝试加载原生库")
   } finally {
     s.restore()
-    if (oldFile === undefined) delete process.env.MARVIS_COOLDOWN_FILE
-    else process.env.MARVIS_COOLDOWN_FILE = oldFile
-    if (oldDisable === undefined) delete process.env.MARVIS_COOLDOWN_DISABLE
-    else process.env.MARVIS_COOLDOWN_DISABLE = oldDisable
-    rmSync(dir, { recursive: true, force: true })
   }
 })
 

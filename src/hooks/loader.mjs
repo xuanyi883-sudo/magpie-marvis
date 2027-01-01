@@ -19,7 +19,7 @@ import { qimei36Ready as nativeQimei36Ready, nativeFailReason } from "../marvis/
 import { checkNativeUpdate } from "../marvis/native-updater.mjs"
 import { normalizeTools } from "../marvis/tool-schema.mjs"
 import { InvalidImageError, normalizeMessages } from "../marvis/images.mjs"
-import { cooldownRemainingMs, recordRiskBlock, clearRiskCooldown, deviceGate } from "../marvis/cooldown.mjs"
+import { deviceGate } from "../marvis/cooldown.mjs"
 import { normalizeParams } from "../marvis/params.mjs"
 
 /**
@@ -527,7 +527,7 @@ export function loaderHook(input, options = {}) {
         const url = typeof target === "string" ? target : target instanceof URL ? target.href : target.url
 
         // 补全地址先去掉结尾斜杠再匹配：`…/chat/completions/`、`…/messages/`、`…/responses/`
-        // 以及带 query 的尾斜杠写法也必须进签名 / 冷却守卫，不能从放行分支裸出网。
+        // 以及带 query 的尾斜杠写法也必须进签名守卫，不能从放行分支裸出网。
         // 只归一化用于匹配的副本，实际出网仍用原始 target / url。
         const matchableUrl = url.replace(/\/+(?=[?#]|$)/, "")
         // 非补全请求（/models 之类）原样放行 —— 上游没有这个端点，交给上层兜底。
@@ -537,10 +537,7 @@ export function loaderHook(input, options = {}) {
           return fetch(target, init)
         }
 
-        // 设备级风控冷却：命中后本地直接拒绝。宿主对 403 仍会跨账号重试，
-        // 但每一次重试都在这里被拦下、不再出网，真正防放大的是这条本地冷却。
-        // ⚠ 上游按 qimei36 设备指纹判定，必须传真指纹而不是 openid ——
-        //   否则 5 个账号各记各的冷却，一个到期就发一发，轮流把同一枚指纹的封禁顶长。
+        // 上游按 qimei36 设备指纹判定风控，签名必须带真指纹。
         // 指纹拿不到就明确报 header_unavailable，不要让请求带着空指纹往下走到网关。
         let deviceQimei
         try {
@@ -548,41 +545,21 @@ export function loaderHook(input, options = {}) {
         } catch (err) {
           return errorResponse(503, "header_unavailable", `请求头构造失败：${err?.message ?? err}`)
         }
-        // 所有账号、所有模型共用一道闸门：先排队再检查冷却，避免同一毫秒并发
-        // 一起通过冷却检查、一起出网把设备打进 4100404（2026-12-25 22:31:21 实测）。
-        // 闸门只占住「发起点」这一刻，不包住完整响应：
-        // 非流式请求可能等几十秒，若包住整个 fetch 会让所有账号队头阻塞。
+        // 所有账号、所有模型共用一道发起点闸门：先排队、相邻间隔约 1 秒，
+        // 只占住「发起点」这一刻，不包住完整响应（避免非流式请求队头阻塞）。
         const gateRelease = await deviceGate.acquire()
         try {
-        /** 设备级冷却中的本地拒绝（主流程与重试前复查共用） */
-        const cooldownLocalResponse = (remainingMs) => {
-          const waitSec = Math.max(1, Math.ceil(remainingMs / 1000))
-          return errorResponse(
-            403,
-            "risk_blocked",
-            `上游风控拦截（4100404）后本地暂停 ${waitSec} 秒，期间不会发往上游，也不会自动重试。` +
-              `这是设备级封禁，官方 Marvis 客户端会一起被拦；本地暂停只是吸收突发，` +
-              `上游实际恢复时间以官方客户端为准，请先在那里确认恢复再回来。`,
-          )
-        }
-
-        /** 上游明确 4100404 风控的统一分流（主流程与重试共用，必须记冷却） */
+        /** 上游明确 4100404 风控的统一分流（主流程与重试共用），不做本地暂停 */
         const riskBlockedResponse = (rawText) => {
-          const { remainingMs, persisted } = recordRiskBlock(creds.guid, deviceQimei)
-          const waitSec = Math.max(1, Math.ceil(remainingMs / 1000))
           return errorResponse(
             403,
             "risk_blocked",
             "上游风控拦截（4100404）：这是 Marvis 按设备指纹 / 出口判的风控，"
               + "不是登录失效，也不是密钥错。换账号或立刻重试不会解决。"
-              + `插件已本地暂停 ${waitSec} 秒吸收突发，期间不会重试；这不是上游解封时间。`
-              + (persisted ? "" : "（暂停状态未能写入临时目录，下一次请求不会自动拦截）")
               + `原始返回：${rawText.slice(0, 300)}`,
           )
         }
 
-        const remaining = cooldownRemainingMs(creds.guid, deviceQimei)
-        if (remaining > 0) return cooldownLocalResponse(remaining)
 
         /**
          * 发一次上游请求。**每次都重新签 uskey** —— 它是一次性的：
@@ -663,14 +640,10 @@ export function loaderHook(input, options = {}) {
         /**
          * 用改写后的请求体重试一次。
          * 成功返回规范化后的响应；失败返回 null（落回统一诊断，不把第二次的错误文本当结果）。
-         * 例外：重试撞上 4100404 时按主流程同样分流——必须记冷却并返回 403 risk_blocked，
-         * 不能吞掉它再报成 content_filtered（否则冷却是漏的、宿主会继续换账号打）；
-         * 401 同理返回 sign_in_expired。
+         * 例外：重试撞上 4100404 时按主流程同样分流，返回 403 risk_blocked，
+         * 不能吞掉它再报成 content_filtered；401 同理返回 sign_in_expired。
          */
         const retryWithJson = async (next) => {
-          // 并发请求可能刚刚触发 4100404 冷却：重试前重新检查，命中就本地拦下
-          const retryCooldownMs = cooldownRemainingMs(creds.guid, deviceQimei)
-          if (retryCooldownMs > 0) return cooldownLocalResponse(retryCooldownMs)
           try {
             const retry = await callUpstream(JSON.stringify(next))
             if (retry.ok) return normalizeStreaming(retry)
@@ -800,7 +773,6 @@ export function loaderHook(input, options = {}) {
         }
 
         if (response.ok) {
-          clearRiskCooldown(creds.guid, deviceQimei)
           return normalizeStreaming(response)
         }
 
@@ -813,10 +785,8 @@ export function loaderHook(input, options = {}) {
         }
 
         // 风控优先于 401：4100404 偶尔带 401 状态或「未登录」字样，
-        // 若先判登录态会误报 sign_in_expired，且漏记设备冷却让宿主跨账号继续打。
+        // 若先判登录态会误报 sign_in_expired。
         if (RISK_BLOCK.test(text)) {
-          // 上游明确风控：记录设备级冷却。本地 403 fail-fast 只停插件自身重试；
-          // 宿主仍会跨账号重试，靠设备级冷却把后续重试全部本地拦下、不再出网放大。
           return riskBlockedResponse(text)
         }
         if (AUTH_EXPIRED.test(text) || response.status === 401) {

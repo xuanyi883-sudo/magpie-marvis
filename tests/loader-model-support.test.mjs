@@ -22,10 +22,6 @@ import assert from "node:assert/strict"
 
 import { loaderHook, DEFAULT_MODEL } from "../src/hooks/loader.mjs"
 import { DISPLAY_BY_SLOT, MODEL_ALIASES, canonicalModelId } from "../src/context.mjs"
-import { cooldownRemainingMs, recordRiskBlock } from "../src/marvis/cooldown.mjs"
-import { rmSync } from "node:fs"
-import { tmpdir } from "node:os"
-import { join } from "node:path"
 
 const CHAT_URL = "https://yybadaccess.3g.qq.com/v1/chat/completions"
 
@@ -281,20 +277,18 @@ test("发给上游的 UA 必须是 Marvis agent 自己的那个（三形状都�
   }
 })
 
-test("4100404 风控 → 403 risk_blocked，设备级冷却禁止宿主重试放大", async () => {
-  process.env.MARVIS_COOLDOWN_DISABLE = "1"
+test("4100404 风控 → 403 risk_blocked", async () => {
   const s = stubFetch(() => upstreamError(403, { code: 4100404, msg: "客户端通用错误:请求被风控拦截" }))
   try {
     const req = requestFor("deepseek-v4-1-flash-261017")
     const res = await (await loaderOf()).fetch(req.url, req.init)
-    assert.equal(res.status, 403, "风控必须 fail-fast，不交给宿主重试")
-    assert.equal(s.calls.length, 1, "一次上游拒绝就是一次，不能放大")
+    assert.equal(res.status, 403)
+    assert.equal(s.calls.length, 1)
     const out = await res.json()
     assert.equal(out.error.code, "risk_blocked")
     assert.match(out.error.message, /设备指纹|出口/, "要说清是按设备/出口判的")
     assert.match(out.error.message, /换账号|重试/, "要说明换号和重试都没用")
   } finally {
-    delete process.env.MARVIS_COOLDOWN_DISABLE
     s.restore()
   }
 })
@@ -1025,101 +1019,51 @@ test("4100406 + first_line_always：折叠重试沿用已改写的首行（内�
   }
 })
 
-// ── 重试前复查冷却 / 重试撞 4100404 必须正确分流（不能被吞成 content_filtered）──
+// ── 重试撞 4100404 必须正确分流（不能被吞成 content_filtered；不再本地暂停）──
 
-/** 用独立冷却状态文件跑一个用例，不碰真机状态 */
-async function withCooldownFile(fn) {
-  const file = join(tmpdir(), `magpie-marvis-retry-test-${process.pid}.json`)
-  const old = process.env.MARVIS_COOLDOWN_FILE
-  process.env.MARVIS_COOLDOWN_FILE = file
-  delete process.env.MARVIS_COOLDOWN_DISABLE
+test("403 兜底重试撞上 4100404 → 返回 403 risk_blocked，不吞成 content_filtered", async () => {
+  let n = 0
+  const s = stubFetch(() => {
+    n += 1
+    return n === 1
+      ? upstreamError(403, { code: 403, msg: "非法请求", type: "permission_error" })
+      : upstreamError(403, { code: 4100404, msg: "客户端通用错误:请求被风控拦截" })
+  })
   try {
-    return await fn(file)
+    const req = requestFor("deepseek-v4-1-flash-261017")
+    const body = JSON.parse(req.init.body)
+    body.messages = [{ role: "system", content: "You are Claude Code, Anthropic's CLI for Claude." }, ...body.messages]
+    req.init.body = JSON.stringify(body)
+    const res = await (await loaderOf()).fetch(req.url, req.init)
+    assert.equal(s.calls.length, 2, "首行改写重试发了一次")
+    assert.equal(res.status, 403)
+    const out = await res.json()
+    assert.equal(out.error.code, "risk_blocked", "重试撞 4100404 不能被吞成 content_filtered")
+    assert.match(out.error.message, /4100404/)
   } finally {
-    if (old === undefined) delete process.env.MARVIS_COOLDOWN_FILE
-    else process.env.MARVIS_COOLDOWN_FILE = old
-    rmSync(file, { force: true })
+    s.restore()
   }
-}
-
-test("403 重试前重新查冷却：命中设备级冷却则本地 403 risk_blocked，不发第二次请求", async () => {
-  await withCooldownFile(async (file) => {
-    const qimei = "0123456789abcdef012345673000deadbeef"
-    let n = 0
-    // 第一次请求出网时，并发请求刚触发风控把设备打进冷却；随后首次请求收到 403 准备重试
-    const s = stubFetch(() => {
-      n += 1
-      recordRiskBlock(AUTH.metadata.guid, qimei)
-      return upstreamError(403, { code: 403, msg: "非法请求", type: "permission_error" })
-    })
-    try {
-      const req = requestFor("deepseek-v4-1-flash-261017")
-      const body = JSON.parse(req.init.body)
-      body.messages = [{ role: "system", content: "You are Claude Code, Anthropic's CLI for Claude." }, ...body.messages]
-      req.init.body = JSON.stringify(body)
-      const res = await (await loaderOf()).fetch(req.url, req.init)
-      assert.equal(s.calls.length, 1, "冷却中不该发第二次请求")
-      assert.equal(res.status, 403)
-      const out = await res.json()
-      assert.equal(out.error.code, "risk_blocked", "重试前命中冷却要返回 risk_blocked，不是 content_filtered")
-      assert.match(out.error.message, /4100404/)
-    } finally {
-      s.restore()
-    }
-  })
 })
 
-test("403 兜底重试撞上 4100404 → 记冷却并返回 403 risk_blocked，不吞成 content_filtered", async () => {
-  await withCooldownFile(async () => {
-    const qimei = "0123456789abcdef012345673000deadbeef"
-    let n = 0
-    const s = stubFetch(() => {
-      n += 1
-      return n === 1
-        ? upstreamError(403, { code: 403, msg: "非法请求", type: "permission_error" })
-        : upstreamError(403, { code: 4100404, msg: "客户端通用错误:请求被风控拦截" })
-    })
-    try {
-      const req = requestFor("deepseek-v4-1-flash-261017")
-      const body = JSON.parse(req.init.body)
-      body.messages = [{ role: "system", content: "You are Claude Code, Anthropic's CLI for Claude." }, ...body.messages]
-      req.init.body = JSON.stringify(body)
-      const res = await (await loaderOf()).fetch(req.url, req.init)
-      assert.equal(s.calls.length, 2, "首行改写重试发了一次")
-      assert.equal(res.status, 403)
-      const out = await res.json()
-      assert.equal(out.error.code, "risk_blocked", "重试撞 4100404 不能被吞成 content_filtered")
-      assert.match(out.error.message, /4100404/)
-      assert.ok(cooldownRemainingMs(AUTH.metadata.guid, qimei) > 0, "必须记下设备级冷却")
-    } finally {
-      s.restore()
-    }
+test("4100406 折叠重试撞上 4100404 → 返回 403 risk_blocked", async () => {
+  let n = 0
+  const s = stubFetch(() => {
+    n += 1
+    return n === 1
+      ? upstreamError(403, { code: 4100406, msg: "非法请求" })
+      : upstreamError(403, { code: 4100404, msg: "客户端通用错误:请求被风控拦截" })
   })
-})
-
-test("4100406 折叠重试撞上 4100404 → 记冷却并返回 403 risk_blocked", async () => {
-  await withCooldownFile(async () => {
-    const qimei = "0123456789abcdef012345673000deadbeef"
-    let n = 0
-    const s = stubFetch(() => {
-      n += 1
-      return n === 1
-        ? upstreamError(403, { code: 4100406, msg: "非法请求" })
-        : upstreamError(403, { code: 4100404, msg: "客户端通用错误:请求被风控拦截" })
-    })
-    try {
-      const req = requestFor("deepseek-v4-1-flash-261017")
-      const body = JSON.parse(req.init.body)
-      body.messages = [{ role: "system", content: "hi" }, ...body.messages]
-      req.init.body = JSON.stringify(body)
-      const res = await (await loaderOf()).fetch(req.url, req.init)
-      assert.equal(s.calls.length, 2)
-      assert.equal(res.status, 403)
-      const out = await res.json()
-      assert.equal(out.error.code, "risk_blocked")
-      assert.ok(cooldownRemainingMs(AUTH.metadata.guid, qimei) > 0, "必须记下设备级冷却")
-    } finally {
-      s.restore()
-    }
-  })
+  try {
+    const req = requestFor("deepseek-v4-1-flash-261017")
+    const body = JSON.parse(req.init.body)
+    body.messages = [{ role: "system", content: "hi" }, ...body.messages]
+    req.init.body = JSON.stringify(body)
+    const res = await (await loaderOf()).fetch(req.url, req.init)
+    assert.equal(s.calls.length, 2)
+    assert.equal(res.status, 403)
+    const out = await res.json()
+    assert.equal(out.error.code, "risk_blocked")
+  } finally {
+    s.restore()
+  }
 })

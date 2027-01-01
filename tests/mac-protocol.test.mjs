@@ -189,13 +189,12 @@ test("签名经官方 SDK、业务号为 7800255", () => {
   assert.equal(call.busInfo, "marvisAgentTag=main&marvisResponseID=&marvisScene=agent_chat&model=main-auto&nonce=nonce-1&originOpenID=" + acct.openid)
 })
 
-test("连续风控只出网一次，冷却期内本地 403 不再发请求", async () => {
+test("连续风控不再做本地暂停：每次请求都实打实出网并返回 403 risk_blocked", async () => {
   await withTempHome(async (home) => {
     const dir = join(home, ".config", "magpie-trae")
     const { mkdirSync } = await import("node:fs")
     mkdirSync(dir, { recursive: true })
     writeFileSync(join(dir, "marvis-qimei.json"), JSON.stringify({ qimei36: TEST_QIMEI }))
-    delete process.env.MARVIS_COOLDOWN_DISABLE
     const s = stubFetch(() => new Response(JSON.stringify({ code: 4100404, msg: "客户端通用错误:请求被风控拦截" }), {
       status: 403,
       headers: { "content-type": "application/json" },
@@ -208,10 +207,9 @@ test("连续风控只出网一次，冷却期内本地 403 不再发请求", asy
       const second = await fetchOnce()
       assert.equal(second.status, 403)
       assert.equal((await second.json()).error.code, "risk_blocked")
-      assert.equal(s.calls.length, 1, "冷却期内不得再出网")
+      assert.equal(s.calls.length, 2, "本地暂停已移除：第二次请求仍会出网")
     } finally {
       s.restore()
-      process.env.MARVIS_COOLDOWN_DISABLE = "1"
     }
   })
 })
