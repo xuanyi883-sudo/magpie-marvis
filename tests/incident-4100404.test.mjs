@@ -238,7 +238,7 @@ test("带尾斜杠的请求同样进入设备冷却：命中 4100404 后第二�
   }
 })
 
-test("uskey 交给官方 SDK：busId=7800255，busInfo 是字符串且与请求头七字段一致", () => {
+test("uskey 交给官方 SDK：busId=7800255，busInfo 是官方六段且与请求头一致", () => {
   const acct = { openid: "fedcba9876543210fedcba9876543210", accessToken: "tok", guid: "g".repeat(32) }
   const ctx = {
     model: "deepseek-v4.1-flash-official",
@@ -259,7 +259,7 @@ test("uskey 交给官方 SDK：busId=7800255，busInfo 是字符串且与请求�
   assert.equal(typeof call.busInfo, "string", "SDK 第二参数必须是字符串，不是对象")
   assert.equal(
     call.busInfo,
-    "marvisAgentTag=main&marvisConversationID=conv-1&marvisResponseID=resp-1&marvisScene=agent_chat&model=deepseek-v4.1-flash-official&nonce=nonce-1&originOpenID=" + acct.openid,
+    "marvisAgentTag=main&marvisResponseID=resp-1&marvisScene=agent_chat&model=deepseek-v4.1-flash-official&nonce=nonce-1&originOpenID=" + acct.openid,
   )
   assert.equal(ext.nonce, ctx.nonce, "签名 nonce 与请求头一致")
   // 第二次现签必须重新调 SDK，不复用旧 uskey

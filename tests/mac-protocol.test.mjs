@@ -186,7 +186,7 @@ test("签名经官方 SDK、业务号为 7800255", () => {
   assert.match(ext.uskey, /^MOCK_NATIVE_USKEY:/, "不得再本地自签 uskey")
   const call = nativeMockCalls.getUskey[before]
   assert.equal(call.busId, "7800255", "官方 uskey_busi_id，不是 qimei appKey")
-  assert.equal(call.busInfo, "marvisAgentTag=main&marvisConversationID=&marvisResponseID=&marvisScene=agent_chat&model=main-auto&nonce=nonce-1&originOpenID=" + acct.openid)
+  assert.equal(call.busInfo, "marvisAgentTag=main&marvisResponseID=&marvisScene=agent_chat&model=main-auto&nonce=nonce-1&originOpenID=" + acct.openid)
 })
 
 test("连续风控只出网一次，冷却期内本地 403 不再发请求", async () => {

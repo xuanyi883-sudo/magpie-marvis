@@ -12,7 +12,7 @@ const ctx = {
   qimei36: '0123456789abcdef012345673000deadbeef',
 }
 
-test('签名头与 bus_info 七字段完全一致', () => {
+test('签名头与 bus_info 六字段一致', () => {
   const h = llmHeadersSigned(acct, ctx)
   assert.equal(h['Marvis-AgentTag'], ctx.agentTag)
   assert.equal(h['Marvis-Conversation-ID'], ctx.conversationId)

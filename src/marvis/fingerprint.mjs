@@ -174,7 +174,7 @@ export function uskeySourceOf() {
 
 /**
  * 一个 uskey。保留旧入口，供不使用 busInfo 的调用方；
- * 模型网关必须走 nativeUskey(busInfo) 才能与请求头七字段一致。
+ * 模型网关必须走 nativeUskey(busInfo) 才能与请求头六字段一致。
  *
  * @param {string} [businessId]
  * @returns {string}
