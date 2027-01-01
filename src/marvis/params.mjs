@@ -4,8 +4,8 @@
 //   · `role: "developer"` —— OpenAI 新版 system 的别名，上游回 400 invalid parameter
 //   · 同时传 `max_tokens` 与 `max_completion_tokens` —— 上游只认 max_tokens
 //   · 驼峰 `reasoningEffort` —— 统一成 `reasoning_effort`
-//
-// `stream_options` 刻意保留：本机流式 200 都带着它，删掉可能丢 usage 帧。
+//   · `stream_options` —— 2027-01-01 起上游见到它会直接回 403 4100404 风控
+//     （社区同日实测；magpie 每个请求体都带它）。代价是流式响应不再带 usage 帧。
 
 /**
  * @param {any} body JSON.parse 后的请求体
@@ -35,6 +35,13 @@ export function normalizeParams(body) {
       next.max_tokens = next.max_completion_tokens
     }
     delete next.max_completion_tokens
+    out = next
+    changed = true
+  }
+
+  if (Object.prototype.hasOwnProperty.call(out, "stream_options")) {
+    const next = { ...out }
+    delete next.stream_options
     out = next
     changed = true
   }

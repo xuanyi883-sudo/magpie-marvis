@@ -26,8 +26,15 @@ test("已有 max_tokens 时不被 max_completion_tokens 覆盖", () => {
   assert.ok(!("max_completion_tokens" in out))
 })
 
-test("stream_options 保留，且无需改动时返回原引用", () => {
+test("stream_options 会被删掉，且不改调用方原对象", () => {
   const body = { stream: true, stream_options: { include_usage: true }, messages: [{ role: "user", content: "hi" }] }
+  const out = normalizeParams(body)
+  assert.ok(!("stream_options" in out), "上游见到 stream_options 会回 403 4100404")
+  assert.ok("stream_options" in body, "不原地改调用方对象")
+})
+
+test("无需改动时返回原引用", () => {
+  const body = { stream: true, messages: [{ role: "user", content: "hi" }] }
   assert.equal(normalizeParams(body), body)
 })
 
@@ -61,7 +68,7 @@ test("normalizeParams 改过的请求体会在首发请求里落盘", async () =
     assert.equal(body.messages[0].role, "system")
     assert.equal(body.reasoning_effort, "high")
     assert.ok(!("reasoningEffort" in body))
-    assert.ok(body.stream_options, "stream_options 应保留")
+    assert.ok(!("stream_options" in body), "stream_options 必须被删掉")
   } finally {
     globalThis.fetch = real
     if (old === undefined) delete process.env.MARVIS_COOLDOWN_FILE
