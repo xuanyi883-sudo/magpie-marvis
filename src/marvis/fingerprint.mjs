@@ -116,6 +116,17 @@ function tryBeacon() {
       beaconFailReason = `Beacon SDK init 失败（返回 ${initCode}）`
       return null
     }
+    // init({appVersion}) 不会改原生库内部的 app_version（实测仍为 1.0.0），
+    // 而 uskey / 上报事件都用内部公共参数。这里显式同步，保证签名与
+    // MarvisExt.clientVersion 一致。两个平台的 beacon_napi.node 都有 setCommonParams。
+    if (typeof mod.setCommonParams === "function" && appVersion) {
+      try {
+        const r = mod.setCommonParams({ app_version: appVersion })
+        if (r && typeof r.catch === "function") r.catch(() => {})
+      } catch {
+        /* 同步失败不阻塞加载 */
+      }
+    }
     beacon = mod
     beaconFailReason = ""
     return mod

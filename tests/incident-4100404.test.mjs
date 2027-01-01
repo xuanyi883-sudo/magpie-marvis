@@ -279,3 +279,9 @@ test("官方 SDK 用对应平台的 appKey 初始化：mac 顶层 / win32 节点
     "必须用对应平台的官方 appKey 初始化 Beacon SDK",
   )
 })
+
+test("官方 SDK 的 app_version 与上报 clientVersion 一致（init 不会自动同步）", () => {
+  const params = nativeMockCalls.setCommonParams
+  assert.ok(params, "必须调用 setCommonParams 同步内部 app_version")
+  assert.equal(params.app_version, protocolConfig().clientVersion, "原生库内部版本与 MarvisExt.clientVersion 必须一致")
+})
