@@ -9,6 +9,7 @@ import { join } from "node:path"
 
 import { loaderHook } from "../src/hooks/loader.mjs"
 import { llmHeadersSigned } from "../src/marvis/protocol.mjs"
+import { rememberRouteMeta, resetRouteMeta } from "../src/marvis/route-meta.mjs"
 import { deriveDev18 } from "../src/marvis/uskey.mjs"
 
 const K_AES = Buffer.from("b3641ea93bf54cf4338bcd6c20121641", "hex")
@@ -63,6 +64,7 @@ const TEST_QIMEI = "0123456789abcdef012345673000deadbeef"
 const PROTOCOL_ENV = [
   "MARVIS_QIMEI_APPKEY", "MARVIS_CLIENT_VERSION", "MARVIS_PLATFORM_VERSION",
   "MARVIS_OS_VERSION", "MARVIS_LOGIN_APPID", "MARVIS_GATEWAY_VERSION",
+  "MARVIS_MODEL_LEVEL", "MARVIS_EXPERIMENT_ID",
 ]
 
 test.before(() => {
@@ -142,7 +144,10 @@ test("请求头形状对齐 MarvisHost 观察到的字段", async () => {
       assert.equal(h.get("Ual-Access-Login-Type"), "6")
       assert.equal(h.get("Ual-Access-Requestid"), h.get("Marvis-Response-ID"))
       assert.ok(h.get("Marvis-Nonce"), "Marvis-Nonce 必须有值")
-      assert.equal(h.has("Ual-Access-Login-Appid"), false)
+      assert.equal(h.get("Ual-Access-Login-Appid"), "102033112", "官方引擎配置的登录 AppID")
+      assert.equal(h.has("Ual-Access-Login-Appid"), true)
+      assert.equal(h.has("Marvis-Model-Level"), false, "没有路由值时不得编造档位头")
+      assert.equal(h.has("Marvis-Experiment-Id"), false, "没有路由值时不得编造实验号头")
       assert.equal(h.has("Marvis-Gateway-Version"), false)
       const expectedPlatform = process.platform === "darwin" ? "Darwin" : "Windows"
       assert.equal(h.get("X-Stainless-OS"), expectedPlatform)
@@ -212,4 +217,70 @@ test("连续风控不再做本地暂停：每次请求都实打实出网并返�
       s.restore()
     }
   })
+})
+
+test("Ual-Access-Login-Appid 默认官方 102033112，MARVIS_LOGIN_APPID 可覆盖", () => {
+  const acct = {
+    openid: "0".repeat(32), accessToken: "tok", guid: "g".repeat(32),
+  }
+  const ctx = { model: "deepseek-v4.1-flash-official", nonce: "nonce-loginappid", qimei36: TEST_QIMEI }
+  assert.equal(llmHeadersSigned(acct, ctx)["Ual-Access-Login-Appid"], "102033112")
+  process.env.MARVIS_LOGIN_APPID = "1903794758"
+  try {
+    assert.equal(llmHeadersSigned(acct, ctx)["Ual-Access-Login-Appid"], "1903794758")
+  } finally {
+    delete process.env.MARVIS_LOGIN_APPID
+  }
+})
+
+test("Marvis-Model-Level / Marvis-Experiment-Id 有值才带，不改变 busInfo 六段", () => {
+  const acct = {
+    openid: "0".repeat(32), accessToken: "tok", guid: "g".repeat(32),
+  }
+  const ctx = { model: "hy4", nonce: "nonce-route", qimei36: TEST_QIMEI }
+  process.env.MARVIS_MODEL_LEVEL = "2"
+  process.env.MARVIS_EXPERIMENT_ID = "exp-env"
+  try {
+    const before = nativeMockCalls.getUskey.length
+    const h = llmHeadersSigned(acct, ctx)
+    assert.equal(h["Marvis-Model-Level"], "2")
+    assert.equal(h["Marvis-Experiment-Id"], "exp-env")
+    const call = nativeMockCalls.getUskey[before]
+    assert.equal(
+      call.busInfo,
+      "marvisAgentTag=main&marvisResponseID=&marvisScene=agent_chat&model=hy4&nonce=nonce-route&originOpenID=" + acct.openid,
+      "这两个头不参与 uskey 签名，busInfo 仍是官方六段",
+    )
+  } finally {
+    delete process.env.MARVIS_MODEL_LEVEL
+    delete process.env.MARVIS_EXPERIMENT_ID
+  }
+  const h2 = llmHeadersSigned(acct, { ...ctx, modelLevel: "3", experimentId: "exp-opt" })
+  assert.equal(h2["Marvis-Model-Level"], "3", "显式入参优先于环境变量")
+  assert.equal(h2["Marvis-Experiment-Id"], "exp-opt")
+})
+
+test("从上游 200 响应头学到档位/实验号，下次同模型请求带上、别的模型不带", () => {
+  const acct = {
+    openid: "0".repeat(32), accessToken: "tok", guid: "g".repeat(32),
+  }
+  const ctx = { model: "learned-model", nonce: "nonce-learn", qimei36: TEST_QIMEI }
+  resetRouteMeta()
+  try {
+    const before = llmHeadersSigned(acct, ctx)
+    assert.equal(before["Marvis-Model-Level"], undefined, "没学到之前不发")
+    assert.equal(before["Marvis-Experiment-Id"], undefined)
+    rememberRouteMeta("learned-model", new Headers({
+      "marvis-model-level": "2",
+      "marvis-experiment-id": "exp-42",
+    }))
+    const after = llmHeadersSigned(acct, ctx)
+    assert.equal(after["Marvis-Model-Level"], "2")
+    assert.equal(after["Marvis-Experiment-Id"], "exp-42")
+    const other = llmHeadersSigned(acct, { ...ctx, model: "other-model" })
+    assert.equal(other["Marvis-Model-Level"], undefined, "档位按模型槽位分开存")
+    assert.equal(other["Marvis-Experiment-Id"], undefined)
+  } finally {
+    resetRouteMeta()
+  }
 })

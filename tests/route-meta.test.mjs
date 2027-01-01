@@ -1,0 +1,96 @@
+// tests/route-meta.test.mjs —— 从上游 200 响应头学 Marvis-Model-Level / Marvis-Experiment-Id
+//
+// 锁三件事：
+//   1. 第一次请求没学到值时不带这两个头，绝不编默认值；
+//   2. 200 响应头带回的值会被记住，下一次**同一模型**请求自动带上；
+//   3. 非 200（如 4100404 风控）响应头不学，不同模型之间互不影响。
+import "./offline-home.mjs"
+import test from "node:test"
+import assert from "node:assert/strict"
+
+import { loaderHook } from "../src/hooks/loader.mjs"
+import { resetRouteMeta } from "../src/marvis/route-meta.mjs"
+
+for (const name of ["MARVIS_MODEL_LEVEL", "MARVIS_EXPERIMENT_ID", "MARVIS_LOGIN_APPID"]) {
+  delete process.env[name]
+}
+
+const CHAT_URL = "https://yybadaccess.3g.qq.com/v1/chat/completions"
+const AUTH = Object.freeze({
+  access: "mv_test_offline_only",
+  uid: "0123456789abcdef0123456789abcdef",
+  metadata: {
+    openid: "fedcba9876543210fedcba9876543210",
+    guid: "0".repeat(32),
+    loginType: "1",
+  },
+})
+
+function stubFetch(handler) {
+  const calls = []
+  const real = globalThis.fetch
+  globalThis.fetch = async (input, init) => {
+    calls.push({ url: String(input), init: init ?? {} })
+    return handler(input, init ?? {})
+  }
+  return { calls, restore: () => { globalThis.fetch = real } }
+}
+
+const bodyOf = (model) => JSON.stringify({ model, messages: [{ role: "user", content: "ping" }] })
+
+test("200 响应头学到的档位/实验号，下次同模型请求带上；403 不学、别的模型不带", async () => {
+  resetRouteMeta()
+  let ok = true
+  const s = stubFetch(() => ok
+    ? new Response(JSON.stringify({ ok: true }), {
+        status: 200,
+        headers: {
+          "content-type": "application/json",
+          "marvis-model-level": "2",
+          "marvis-experiment-id": "exp-42",
+        },
+      })
+    : new Response(JSON.stringify({ code: 4100404, msg: "客户端通用错误:请求被风控拦截" }), {
+        status: 403,
+        headers: {
+          "content-type": "application/json",
+          "marvis-model-level": "9",
+          "marvis-experiment-id": "exp-bad",
+        },
+      }))
+  try {
+    const l = await loaderHook({}, {})(async () => AUTH)
+    const call = (model) => l.fetch(CHAT_URL, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: bodyOf(model),
+    })
+
+    assert.equal((await call("learn-slot")).status, 200)
+    let h = new Headers(s.calls[0].init.headers)
+    assert.equal(h.has("Marvis-Model-Level"), false, "还没学到时不带")
+    assert.equal(h.has("Marvis-Experiment-Id"), false, "还没学到时不带")
+    assert.equal(h.get("Ual-Access-Login-Appid"), "102033112", "登录 AppID 始终默认带")
+
+    assert.equal((await call("learn-slot")).status, 200)
+    h = new Headers(s.calls[1].init.headers)
+    assert.equal(h.get("Marvis-Model-Level"), "2")
+    assert.equal(h.get("Marvis-Experiment-Id"), "exp-42")
+
+    ok = false
+    assert.equal((await call("learn-slot")).status, 403)
+    ok = true
+    assert.equal((await call("learn-slot")).status, 200)
+    h = new Headers(s.calls[3].init.headers)
+    assert.equal(h.get("Marvis-Model-Level"), "2", "403 响应头不学，旧值保持")
+    assert.equal(h.get("Marvis-Experiment-Id"), "exp-42")
+
+    assert.equal((await call("other-slot")).status, 200)
+    h = new Headers(s.calls[4].init.headers)
+    assert.equal(h.has("Marvis-Model-Level"), false, "别的模型不继承")
+    assert.equal(h.has("Marvis-Experiment-Id"), false)
+  } finally {
+    s.restore()
+    resetRouteMeta()
+  }
+})

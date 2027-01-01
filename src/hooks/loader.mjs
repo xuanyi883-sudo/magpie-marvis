@@ -15,6 +15,7 @@ import { homedir } from "node:os"
 import { join } from "node:path"
 import { BASE_V1, DEFAULT_MODEL, DISPLAY_BY_SLOT, PROVIDER, canonicalModelId, isUnavailableModel, FIRST_LINE_OPTION_KEY } from "../context.mjs"
 import { llmHeaders, llmHeadersSigned } from "../marvis/protocol.mjs"
+import { rememberRouteMeta } from "../marvis/route-meta.mjs"
 import { qimei36Ready as nativeQimei36Ready, nativeFailReason } from "../marvis/fingerprint.mjs"
 import { checkNativeUpdate } from "../marvis/native-updater.mjs"
 import { normalizeTools } from "../marvis/tool-schema.mjs"
@@ -568,9 +569,9 @@ export function loaderHook(input, options = {}) {
          */
         const callUpstream = async (payload) => {
           let headers
+          // 用**最终发出的 body** 取 model，六字段只生成一次，签名与请求头同源。
+          let model = ""
           try {
-            // 用**最终发出的 body** 取 model，六字段只生成一次，签名与请求头同源。
-            let model = ""
             try {
               const parsed = JSON.parse(typeof payload === "string" ? payload : String(payload ?? ""))
               model = String(parsed?.model ?? "")
@@ -623,7 +624,10 @@ export function loaderHook(input, options = {}) {
             delete merged["content-encoding"]
             delete merged["Content-Encoding"]
           }
-          return fetch(url, { ...init, body: payload, headers: merged })
+          const response = await fetch(url, { ...init, body: payload, headers: merged })
+          // 上游成功响应头会回传服务端实际用的档位 / 实验号；记下来，下次同模型请求带上。
+          if (response.ok) rememberRouteMeta(model, response.headers)
+          return response
         }
 
         /** 上游给流式响应时带的是 text/plain，但 body 是标准 SSE —— 归一化 content-type */

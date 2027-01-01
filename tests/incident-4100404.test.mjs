@@ -27,6 +27,7 @@ import { NATIVE_DIR, USKEY_BUS_ID, nativeUskey } from "../src/marvis/fingerprint
 for (const name of [
   "MARVIS_QIMEI_APPKEY", "MARVIS_CLIENT_VERSION", "MARVIS_PLATFORM_VERSION",
   "MARVIS_OS_VERSION", "MARVIS_LOGIN_APPID", "MARVIS_GATEWAY_VERSION",
+  "MARVIS_MODEL_LEVEL", "MARVIS_EXPERIMENT_ID",
 ]) {
   delete process.env[name]
 }
