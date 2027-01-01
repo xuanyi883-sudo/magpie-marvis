@@ -1,0 +1,56 @@
+name: sync-official-native
+
+# 每日检查 Marvis 官网公开分发接口：官方出新版本就同步原生库与哈希清单并开 PR。
+# 用户侧的插件已经会自动拉取本仓库清单更新，所以这条流水线打通「官方 → 仓库」那段。
+
+on:
+  schedule:
+    - cron: "23 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  sync:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: 同步官方原生库与清单
+        run: node scripts/sync-official-native.mjs
+
+      - name: 检查与测试
+        run: |
+          node scripts/check.mjs
+          npm test
+
+      - name: 有更新就开 PR
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          if git diff --quiet && [ -z "$(git ls-files --others --exclude-standard)" ]; then
+            echo "没有变化，跳过"
+            exit 0
+          fi
+          ver=$(node -p "require('./native/keys.json').clientVersion")
+          branch="chore/sync-official-native-${ver}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$branch"
+          git add native/
+          git commit -m "chore(native): 同步官方 Beacon SDK ${ver}"
+          git push origin "$branch"
+          if gh pr view "$branch" >/dev/null 2>&1; then
+            echo "PR 已存在，跳过"
+          else
+            gh pr create --base main --head "$branch" \
+              --title "chore(native): 同步官方 Beacon SDK ${ver}" \
+              --body "由 sync-official-native 定时任务自动生成。已通过 check.mjs 与 npm test。"
+          fi
