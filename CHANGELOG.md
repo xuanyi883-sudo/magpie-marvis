@@ -3,6 +3,14 @@
 > 每个版本一节，**一条一行**，说用户能感知的变化。
 > 格式与规矩见 [UPDATING.md](./UPDATING.md)。
 
+## 0.2.99 — 2027-01-01
+
+**改（补齐官方引擎白名单里的三个请求头）**
+
+- `Ual-Access-Login-Appid` 默认发官方配置值 `102033112`（`MARVIS_LOGIN_APPID` 可覆盖）
+- `Marvis-Experiment-Id` / `Marvis-Model-Level` 有值才带：`MARVIS_EXPERIMENT_ID` / `MARVIS_MODEL_LEVEL`，或从上游 200 响应头的 `marvis-experiment-id` / `marvis-model-level` 学到同模型值后下次带回；没有值就不带，不编默认值
+- 三个头都不参与 uskey 签名，busInfo 保持官方六段
+
 ## 0.2.98 — 2027-01-01
 
 **改（按用户要求删除本地暂停功能）**

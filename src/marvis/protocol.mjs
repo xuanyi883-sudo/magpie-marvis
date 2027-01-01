@@ -19,6 +19,7 @@ import { ACCESS_KEY, BUSINESS_ID, CLIENT, BROWSER_UA, BASE } from "../context.mj
 import { nativeUskey, qimei36, USKEY_BUS_ID } from "./fingerprint.mjs"
 import { activeKeysPath } from "./native-updater.mjs"
 import { installedClientVersions } from "./client-version.mjs"
+import { learnedRouteMeta } from "./route-meta.mjs"
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 
@@ -27,6 +28,9 @@ const CHAT_SCENE = "agent_chat"
 const CHAT_AGENT_TAG = "main"
 const CHAT_LOGIN_TYPE = "6"
 const CHAT_REQ_SCENE = 0
+
+/** 官方引擎内嵌配置 `yybadaccess.login_appid`（biz_id 同为 marvis_client） */
+const DEFAULT_LOGIN_APPID = "102033112"
 
 /** X-Stainless-Arch 用真实芯片架构，不能再在 arm64 mac 上报 amd64 */
 function stainlessArchOf(arch) {
@@ -147,17 +151,30 @@ export function marvisExt(acct, opts = {}) {
  *   Ual-Access-Openid / Access-Token / Login-Type / Login-Appid / Requestid / MarvisExt
  *   Marvis-Scene / AgentTag / Conversation-ID / Response-ID / Gateway-Version / Nonce
  *
+ * 另外三个官方引擎白名单里存在的头：
+ *   · `Ual-Access-Login-Appid`：官方配置 `yybadaccess.login_appid = 102033112`，默认发送，
+ *     `MARVIS_LOGIN_APPID` 可覆盖；
+ *   · `Marvis-Experiment-Id` / `Marvis-Model-Level`：**有值才发** —— 显式入参、
+ *     `MARVIS_EXPERIMENT_ID` / `MARVIS_MODEL_LEVEL`，或从上游 200 响应头学到的同模型值
+ *     （见 route-meta.mjs）。没有值就不带，不编默认值。
+ *
  * @param {{ openid: string, accessToken: string, guid: string, loginType?: string }} acct
  * @param {{ scene?: string, agentTag?: string, conversationId?: string, responseId?: string,
- *           nonce?: string, ext?: string }} [opts]
+ *           nonce?: string, ext?: string, model?: string, modelLevel?: string | number,
+ *           experimentId?: string }} [opts]
  * @returns {Record<string, string>}
  */
 export function llmHeaders(acct, opts = {}) {
   const nonce = String(opts.nonce ?? randomUUID())
   const responseId = String(opts.responseId ?? randomUUID())
   const cfg = protocolConfig()
-  const loginAppid = process.env.MARVIS_LOGIN_APPID
+  const loginAppid = String(process.env.MARVIS_LOGIN_APPID ?? "").trim() || DEFAULT_LOGIN_APPID
   const gatewayVersion = process.env.MARVIS_GATEWAY_VERSION
+  const learned = learnedRouteMeta(opts.model ?? "")
+  const modelLevel =
+    String(opts.modelLevel ?? process.env.MARVIS_MODEL_LEVEL ?? "").trim() || learned.modelLevel
+  const experimentId =
+    String(opts.experimentId ?? process.env.MARVIS_EXPERIMENT_ID ?? "").trim() || learned.experimentId
   return {
     Accept: "application/json",
     "Content-Type": "application/json",
@@ -174,13 +191,15 @@ export function llmHeaders(acct, opts = {}) {
     "Ual-Access-Openid": acct.openid,
     "Ual-Access-Access-Token": acct.accessToken,
     "Ual-Access-Login-Type": CHAT_LOGIN_TYPE,
-    ...(loginAppid ? { "Ual-Access-Login-Appid": loginAppid } : {}),
+    "Ual-Access-Login-Appid": loginAppid,
     "Ual-Access-Guid": acct.guid ?? "",
     "Ual-Access-Requestid": responseId,
     "Marvis-AgentTag": opts.agentTag ?? CHAT_AGENT_TAG,
     "Marvis-Conversation-ID": opts.conversationId ?? "",
     "Marvis-Response-ID": responseId,
     "Marvis-Scene": opts.scene ?? CHAT_SCENE,
+    ...(experimentId ? { "Marvis-Experiment-Id": experimentId } : {}),
+    ...(modelLevel ? { "Marvis-Model-Level": modelLevel } : {}),
     "Marvis-Nonce": nonce,
     ...(gatewayVersion ? { "Marvis-Gateway-Version": gatewayVersion } : {}),
     "Marvis-Protocol-Version": "1000",
@@ -245,7 +264,7 @@ export const CHAT_URL = `${BASE}/v1/chat/completions`
  *
  * @param {object} acct 账号 { openid, accessToken, guid, loginType }
  * @param {{ scene, agentTag, conversationId, responseId, model, nonce,
- *           qimei36?, clientVersion? }} ctx 签名上下文
+ *           qimei36?, clientVersion?, modelLevel?, experimentId? }} ctx 签名上下文
  */
 export function llmHeadersSigned(acct, ctx = {}) {
   const openid = String(acct.openid ?? "")
@@ -276,7 +295,10 @@ export function llmHeadersSigned(acct, ctx = {}) {
   const ext = marvisExt(acct, { nonce, qimei36: qimei, uskey })
 
   return {
-    ...llmHeaders(acct, { scene, agentTag, conversationId, responseId, nonce, ext }),
+    ...llmHeaders(acct, {
+      scene, agentTag, conversationId, responseId, nonce, ext,
+      model, modelLevel: ctx.modelLevel, experimentId: ctx.experimentId,
+    }),
     "Marvis-AgentTag": agentTag,
     "Marvis-Conversation-ID": conversationId,
     "Marvis-Response-ID": responseId,
