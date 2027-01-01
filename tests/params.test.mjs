@@ -4,6 +4,9 @@ import test from "node:test"
 import assert from "node:assert/strict"
 import { normalizeParams } from "../src/marvis/params.mjs"
 
+// 这组用例锁的是旧 HTTP 路径的行为；Observation 模板入口见 legacy-entry 相关测试
+process.env.MARVIS_LEGACY_ENTRY = "0"
+
 test("developer 角色归一成 system", () => {
   const body = { messages: [{ role: "developer", content: "hi" }, { role: "user", content: "yo" }] }
   const out = normalizeParams(body)

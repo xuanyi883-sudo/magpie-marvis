@@ -3,6 +3,19 @@
 > 每个版本一节，**一条一行**，说用户能感知的变化。
 > 格式与规矩见 [UPDATING.md](./UPDATING.md)。
 
+## 0.2.103 — 2027-01-02
+
+**修（/v1/chat/completions 改走官方 Observation 模板通道，恢复对话与工具调用；学 pigman18/magpie-marvis）**
+
+- chat 请求默认改走旧 HTTP Observation 模板通道：system 固定为官方 `web_fetch` 模板（2364 字，逐字取自 Marvis 1.60.3218 安装包的 ActionTools），原始 system / 工具定义 / 历史 / 工具结果折进 user 文本
+- 上游拒绝 `tools` 字段，模型改为输出 `<tool_call>{"name":…,"arguments":…}</tool_call>` 文本；插件在流式 / 非流式响应里还原成标准 OpenAI `tool_calls`（`hy4-flash` 走 Observation JSON 包装策略再解包）
+- 头部换成该通道的 observation 形状：`Marvis-Scene: observation_compressor`、空 `Marvis-AgentTag`、6 键 `Ual-Access-MarvisExt`、`conv_…`/`resp_…` 形式的会话 / 响应 ID；uskey 改用纯 JS 的 v2 布局（`uskey-v2.mjs`，504 字符）
+- 4100406（模板通道也被拒）不再折叠 system 重试，直接提示「账号可能被上游标记」：2027-01-02 实测同一条请求健康账号 200、被标记的账号 4100406，换账号或稍后再试
+- 旧路径保留：`MARVIS_LEGACY_ENTRY=0` 可切回；`/v1/messages`、`/v1/responses` 仍走旧路径
+- 移植 pigman18/magpie-marvis 的 `legacy-entry.mjs`、`observation-template.mjs` 与 uskey v2 布局（MIT，见 NOTICE）
+
+> 起因：2027-01-01 起上游 `/v1/chat/completions` 只放行官方 Observation 压缩器模板（5 个固定模板，system 精确匹配），自定义 system 或带 `tools` 一律 403 4100406。官方 Mac 1.60.3218 安装包里拿到了模板原文和官方 Observation 请求的形状；2027-01-02 真机实测：同一请求健康账号 200、被风控标记过的账号 4100406。
+
 ## 0.2.102 — 2027-01-02
 
 **修（4100404 时自动换机器凭证）**

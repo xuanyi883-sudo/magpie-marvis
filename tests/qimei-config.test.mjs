@@ -8,6 +8,9 @@ import { join } from "node:path"
 
 import { loaderHook } from "../src/hooks/loader.mjs"
 
+// 这组用例锁的是旧 HTTP 路径的行为；Observation 模板入口见 legacy-entry 相关测试
+process.env.MARVIS_LEGACY_ENTRY = "0"
+
 const CHAT_URL = "https://yybadaccess.3g.qq.com/v1/chat/completions"
 const TEST_QIMEI = "0123456789abcdef012345673000deadbeef"
 

@@ -12,6 +12,9 @@ import { providerModels, staticModels, canonicalModelId } from "../src/context.m
 import { loaderHook } from "../src/hooks/loader.mjs"
 import { InvalidImageError, normalizeMessages } from "../src/marvis/images.mjs"
 
+// 这组用例锁的是旧 HTTP 路径的行为；Observation 模板入口见 legacy-entry 相关测试
+process.env.MARVIS_LEGACY_ENTRY = "0"
+
 const PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9Zq3cAAAAASUVORK5CYII="
 const DATA_URI = `data:image/png;base64,${PNG}`
 const CHAT_URL = "https://yybadaccess.3g.qq.com/v1/chat/completions"

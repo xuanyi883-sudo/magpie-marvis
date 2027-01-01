@@ -20,6 +20,9 @@ import { resetRegen, regenCount } from "../src/marvis/cooldown.mjs"
 import { readGeneratedQimei } from "../src/marvis/fingerprint.mjs"
 import { readQimeiPool } from "../src/marvis/qimei-pool.mjs"
 
+// 这组用例锁的是旧 HTTP 路径的行为；Observation 模板入口见 legacy-entry 相关测试
+process.env.MARVIS_LEGACY_ENTRY = "0"
+
 const CHAT_URL = "https://yybadaccess.3g.qq.com/v1/chat/completions"
 const GUID = "d".repeat(32)
 /** offline-guard 假 SDK 的 getQimei() 返回值（= 本机"原生"指纹） */

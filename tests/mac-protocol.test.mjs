@@ -12,6 +12,9 @@ import { llmHeadersSigned } from "../src/marvis/protocol.mjs"
 import { rememberRouteMeta, resetRouteMeta } from "../src/marvis/route-meta.mjs"
 import { deriveDev18 } from "../src/marvis/uskey.mjs"
 
+// 这组用例锁的是旧 HTTP 路径的行为；Observation 模板入口见 legacy-entry 相关测试
+process.env.MARVIS_LEGACY_ENTRY = "0"
+
 const K_AES = Buffer.from("b3641ea93bf54cf4338bcd6c20121641", "hex")
 const K_TEA = Buffer.from("b3641ea93bf54cf4338bcd6c20164178", "hex")
 const C_CONST = Buffer.from("b3641e533bf54534358bcd6520111645", "hex")

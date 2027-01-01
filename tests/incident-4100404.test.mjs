@@ -24,6 +24,9 @@ import { loaderHook } from "../src/hooks/loader.mjs"
 import { llmHeadersSigned, protocolConfig } from "../src/marvis/protocol.mjs"
 import { NATIVE_DIR, USKEY_BUS_ID, nativeUskey } from "../src/marvis/fingerprint.mjs"
 
+// 这组用例锁的是旧 HTTP 路径的行为；Observation 模板入口见 legacy-entry 相关测试
+process.env.MARVIS_LEGACY_ENTRY = "0"
+
 for (const name of [
   "MARVIS_QIMEI_APPKEY", "MARVIS_CLIENT_VERSION", "MARVIS_PLATFORM_VERSION",
   "MARVIS_OS_VERSION", "MARVIS_LOGIN_APPID", "MARVIS_GATEWAY_VERSION",
