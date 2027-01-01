@@ -111,14 +111,15 @@ function tryBeacon() {
     const mod = require(join(dir, "beacon_napi.node"))
     const appVersion = isMac ? macAppVersion() : winAppVersion()
     // protocolConfig().appKey 已按平台读 native/keys.json（mac 顶层 / win32 节点），且 env 可覆盖。
+    // 官方 Beacon SDK 在 init 时读环境变量 BEACON_APP_VERSION（init 的 appVersion 参数不生效），
+    // 按官方约定设置后 SDK 会自动取到真实版本，无需手工补写。
+    if (appVersion) process.env.BEACON_APP_VERSION ||= appVersion
     const initCode = mod.init({ appKey: protocolConfig().appKey, appVersion })
     if (initCode !== 0) {
       beaconFailReason = `Beacon SDK init 失败（返回 ${initCode}）`
       return null
     }
-    // init({appVersion}) 不会改原生库内部的 app_version（实测仍为 1.0.0），
-    // 而 uskey / 上报事件都用内部公共参数。这里显式同步，保证签名与
-    // MarvisExt.clientVersion 一致。两个平台的 beacon_napi.node 都有 setCommonParams。
+    // Windows 版 SDK 是否读该环境变量未实测，保留 setCommonParams 兜底，确保两平台一致。
     if (typeof mod.setCommonParams === "function" && appVersion) {
       try {
         const r = mod.setCommonParams({ app_version: appVersion })
