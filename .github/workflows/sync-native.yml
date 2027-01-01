@@ -54,3 +54,5 @@ jobs:
               --title "chore(native): 同步官方 Beacon SDK ${ver}" \
               --body "由 sync-official-native 定时任务自动生成。已通过 check.mjs 与 npm test。"
           fi
+          # 自动合并（仓库已启用 allow_auto_merge；若受保护分支要求检查则等待通过后合并）
+          gh pr merge "$branch" --auto --squash
