@@ -592,7 +592,7 @@ export function loaderHook(input, options = {}) {
         const callUpstream = async (payload) => {
           let headers
           try {
-            // 用**最终发出的 body** 取 model，七字段只生成一次，签名与请求头同源。
+            // 用**最终发出的 body** 取 model，六字段只生成一次，签名与请求头同源。
             let model = ""
             try {
               const parsed = JSON.parse(typeof payload === "string" ? payload : String(payload ?? ""))

@@ -3,6 +3,13 @@
 > 每个版本一节，**一条一行**，说用户能感知的变化。
 > 格式与规矩见 [UPDATING.md](./UPDATING.md)。
 
+## 0.2.97 — 2027-01-01
+
+**改（busInfo 对齐官方六段形状）**
+
+- uskey 的 busInfo 从 7 段（含 marvisConversationID）改成官方 MarvisEngine 模板的 6 段：marvisAgentTag / marvisResponseID / marvisScene / model / nonce / originOpenID
+- 请求头仍照常带 Marvis-Conversation-ID，只改签名原文
+
 ## 0.2.96 — 2027-01-01
 
 **修（按官方约定自动传入应用版本）**

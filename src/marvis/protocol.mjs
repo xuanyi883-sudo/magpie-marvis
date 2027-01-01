@@ -239,8 +239,9 @@ export const CHAT_URL = `${BASE}/v1/chat/completions`
  * 签名版请求头（2026-11-18 上游 uskey 门禁后必需）。
  *
  * 与 llmHeaders() 的区别：uskey 由官方 Beacon SDK 按本次请求的 busInfo 现签，
- * 七字段与最终请求头/请求体一字不差。nonce / conversationId / responseId 只生成
- * 一次，由调用方透传，保证签名与请求头一致。macOS 与 Windows 走同一个 nativeUskey()。
+ * 六字段（对齐官方 MarvisEngine 的模板）与最终请求头/请求体一字不差。nonce /
+ * responseId 只生成一次，由调用方透传，保证签名与请求头一致。macOS 与 Windows
+ * 走同一个 nativeUskey()。
  *
  * @param {object} acct 账号 { openid, accessToken, guid, loginType }
  * @param {{ scene, agentTag, conversationId, responseId, model, nonce,
@@ -260,9 +261,10 @@ export function llmHeadersSigned(acct, ctx = {}) {
   if (!/^[0-9a-f]{36}$/.test(qimei)) {
     throw new Error("签名需要真实 qimei36（由官方 Beacon SDK 或配置文件提供）")
   }
+  // 对齐官方 MarvisEngine 的 busInfo 形状（6 段，无 marvisConversationID）：
+  // marvisAgentTag=main&marvisResponseID=…&marvisScene=…&model=…&nonce=…&originOpenID=…
   const busInfo = [
     "marvisAgentTag=" + agentTag,
-    "marvisConversationID=" + conversationId,
     "marvisResponseID=" + responseId,
     "marvisScene=" + scene,
     "model=" + model,
