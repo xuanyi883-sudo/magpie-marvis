@@ -705,8 +705,8 @@ export function loaderHook(input, options = {}) {
           }
           if (json && typeof json === "object") {
             // OpenAI 参数形状归一：developer→system、max_completion_tokens→max_tokens、
-            // reasoningEffort→reasoning_effort —— 上游只认 OpenAI 子集，其余写法会被 400 拒。
-            // 保留 stream_options：本地流式 200 都带着它，删掉会丢 usage 帧。
+            // reasoningEffort→reasoning_effort —— 上游只认 OpenAI 子集，其余写法会被 400 拒；
+            // stream_options 2027-01-01 起会被上游当成风控特征直接 403 4100404，必须去掉。
             const normalized = normalizeParams(json)
             const paramsChanged = normalized !== json
             json = normalized
