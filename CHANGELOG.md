@@ -3,6 +3,18 @@
 > 每个版本一节，**一条一行**，说用户能感知的变化。
 > 格式与规矩见 [UPDATING.md](./UPDATING.md)。
 
+## 0.2.102 — 2027-01-02
+
+**修（4100404 时自动换机器凭证）**
+
+- 新增插件选项「被风控时自动换机器凭证（4100404）」（默认开）：命中 4100404 时申请一枚新 qimei36 并重试一次；10 分钟最多 3 枚；成功后计数清零
+- 旧凭证池：被拒的凭证记入 `~/.cache/magpie/marvis-qimei36.pool.json`，超过 24 小时的旧凭证可验证复用（不占自动申请次数）
+- qimei36 来源优先级：`MARVIS_QIMEI36` 环境变量 → 生成缓存 `~/.cache/magpie/marvis-qimei36.json` → 本机原生 Beacon 指纹 → 配置文件
+- 非原生（换来的 / 环境变量 / 配置文件）qimei36 的 uskey 改由纯 JS 524 算法按这枚 qimei 现签；原生 qimei 仍走官方 Beacon SDK `getUskey`
+- 移植 pigman18/magpie-marvis 的 qimei 申请协议（qimei-fullfake 等模块，MIT，见 NOTICE）
+
+> 起因：2026-12-31 起的 4100404 是设备级封禁，停 40 多小时也没解。学 pigman18 的「4100404 自动换机器凭证」。2027-01-02 实测：换上新凭证后，用插件原来的 Mac 请求形状仍是 4100404；换成 pigman18 的 Windows 请求形状则变成 4100406（非法请求）—— 对应上游 2027-01-01 起「/v1/chat/completions 只放行官方 Observation 压缩器模板」的新门槛，那部分（legacy-entry）还没移植。
+
 ## 0.2.101 — 2027-01-01
 
 **修（去掉会触发 4100404 的 stream_options）**

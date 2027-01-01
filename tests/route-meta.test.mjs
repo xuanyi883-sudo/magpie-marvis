@@ -78,8 +78,10 @@ test("200 响应头学到的档位/实验号：同账号同模型下次带上，
     })
   })
   try {
-    const l = await loaderHook({}, {})(async () => AUTH)
-    const l2 = await loaderHook({}, {})(async () => AUTH2)
+    // 换凭证生成函数桩成失败：这里只锁 403 响应头不学，别多打 snowflake
+    const noRegen = { generate: async () => { throw new Error("offline") } }
+    const l = await loaderHook({}, {}, noRegen)(async () => AUTH)
+    const l2 = await loaderHook({}, {}, noRegen)(async () => AUTH2)
     const call = (loader, model) => loader.fetch(CHAT_URL, {
       method: "POST",
       headers: { "content-type": "application/json" },

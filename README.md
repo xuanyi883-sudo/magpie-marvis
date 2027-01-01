@@ -131,6 +131,8 @@ Claude 和 GPT 那几个槽位已经从代码里删干净了：实测免费账�
 
 注意：magpie 收到 403 后仍会按路由策略跨账号重试（实测最多 5 个账号），这些重试都会真实出网。
 
+**4100404 自动换机器凭证（0.2.102，学 pigman18/magpie-marvis）**：命中 4100404 时，插件把当前凭证记进旧凭证池，申请一枚新 qimei36（整套虚拟设备画像 → snowflake 申请）并重试一次；10 分钟最多 3 枚；池里超过 24 小时的旧凭证可验证复用。开关在供应商卡片「被风控时自动换机器凭证（4100404）」，默认开。`MARVIS_QIMEI36` 环境变量可手动指定凭证（指定后不会自动换）。新凭证缓存 `~/.cache/magpie/marvis-qimei36.json`，旧凭证池 `~/.cache/magpie/marvis-qimei36.pool.json`；换来的凭证走纯 JS 524 uskey，本机原生指纹仍走官方 Beacon SDK。
+
 请求头已补齐官方引擎白名单里出现的三个头：`Ual-Access-Login-Appid` 默认发官方配置值 `102033112`（`MARVIS_LOGIN_APPID` 可覆盖）；`Marvis-Experiment-Id` / `Marvis-Model-Level` **有值才带**（`MARVIS_EXPERIMENT_ID` / `MARVIS_MODEL_LEVEL`，或从上游 200 响应头学到的同账号同模型值），不编默认值。
 
 社区实测的几条（2026-12-24 汇总）：

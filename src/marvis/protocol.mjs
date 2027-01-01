@@ -17,6 +17,8 @@ import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { ACCESS_KEY, BUSINESS_ID, CLIENT, BROWSER_UA, BASE } from "../context.mjs"
 import { nativeUskey, qimei36, USKEY_BUS_ID } from "./fingerprint.mjs"
+import { mintOfficialUskey } from "./official-uskey.mjs"
+import { deriveDev18 } from "./uskey.mjs"
 import { activeKeysPath } from "./native-updater.mjs"
 import { installedClientVersions } from "./client-version.mjs"
 import { learnedRouteMeta } from "./route-meta.mjs"
@@ -290,8 +292,18 @@ export function llmHeadersSigned(acct, ctx = {}) {
     "nonce=" + nonce,
     "originOpenID=" + openid,
   ].join("&")
-  // macOS 与 Windows 同理：交给官方 Beacon SDK 现签，不再用 Windows 模板本地伪造。
-  const uskey = nativeUskey(busInfo, USKEY_BUS_ID)
+  // uskey 必须和这枚 qimei36 配对：
+  //   · 本机原生 qimei（Beacon SDK getQimei）→ 官方 SDK 现签（getUskey）；
+  //   · 换来的机器凭证（4100404 自动申请 / MARVIS_QIMEI36 / 配置文件）→ 纯 JS 524 uskey，
+  //     因为原生 SDK 只会用它自己的硬件 qimei，配不上新凭证。
+  const nativeQimei = qimei36().toLowerCase()
+  const uskey = nativeQimei && nativeQimei === qimei
+    ? nativeUskey(busInfo, USKEY_BUS_ID)
+    : mintOfficialUskey(qimei, busInfo, {
+        dev18: deriveDev18(openid, qimei),
+        appKey: protocolConfig().appKey,
+        appVersion: protocolConfig().clientVersion,
+      })
   const ext = marvisExt(acct, { nonce, qimei36: qimei, uskey })
 
   return {

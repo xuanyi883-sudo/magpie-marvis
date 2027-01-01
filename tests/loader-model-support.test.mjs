@@ -59,13 +59,13 @@ function stubFetch(handler) {
  * @param {object} [switches] provider 卡片上的开关（auth.options 的 key → 布尔）；
  *                            没给 = 插件默认（first_line_fallback 开、first_line_always 关）
  */
-async function loaderOf(options, switches) {
+async function loaderOf(options, switches, deps) {
   const input = {
     magpie: {
       option: (_provider, key) => (switches && key in switches ? switches[key] : undefined),
     },
   }
-  const describe = await loaderHook(input, options)(async () => AUTH)
+  const describe = await loaderHook(input, options, deps)(async () => AUTH)
   assert.equal(typeof describe.fetch, "function", "loader 必须返回 fetch")
   return describe
 }
@@ -281,7 +281,8 @@ test("4100404 风控 → 403 risk_blocked", async () => {
   const s = stubFetch(() => upstreamError(403, { code: 4100404, msg: "客户端通用错误:请求被风控拦截" }))
   try {
     const req = requestFor("deepseek-v4-1-flash-261017")
-    const res = await (await loaderOf()).fetch(req.url, req.init)
+    // 换凭证桩成失败：这里只锁 4100404 → 403 risk_blocked
+    const res = await (await loaderOf(undefined, undefined, { generate: async () => { throw new Error("offline") } })).fetch(req.url, req.init)
     assert.equal(res.status, 403)
     assert.equal(s.calls.length, 1)
     const out = await res.json()
@@ -1034,7 +1035,7 @@ test("403 兜底重试撞上 4100404 → 返回 403 risk_blocked，不吞成 con
     const body = JSON.parse(req.init.body)
     body.messages = [{ role: "system", content: "You are Claude Code, Anthropic's CLI for Claude." }, ...body.messages]
     req.init.body = JSON.stringify(body)
-    const res = await (await loaderOf()).fetch(req.url, req.init)
+    const res = await (await loaderOf(undefined, undefined, { generate: async () => { throw new Error("offline") } })).fetch(req.url, req.init)
     assert.equal(s.calls.length, 2, "首行改写重试发了一次")
     assert.equal(res.status, 403)
     const out = await res.json()
@@ -1058,7 +1059,7 @@ test("4100406 折叠重试撞上 4100404 → 返回 403 risk_blocked", async () 
     const body = JSON.parse(req.init.body)
     body.messages = [{ role: "system", content: "hi" }, ...body.messages]
     req.init.body = JSON.stringify(body)
-    const res = await (await loaderOf()).fetch(req.url, req.init)
+    const res = await (await loaderOf(undefined, undefined, { generate: async () => { throw new Error("offline") } })).fetch(req.url, req.init)
     assert.equal(s.calls.length, 2)
     assert.equal(res.status, 403)
     const out = await res.json()
