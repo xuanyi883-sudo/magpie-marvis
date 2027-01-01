@@ -233,7 +233,7 @@ test("Ual-Access-Login-Appid 默认官方 102033112，MARVIS_LOGIN_APPID 可覆�
   }
 })
 
-test("Marvis-Model-Level / Marvis-Experiment-Id 有值才带，不改变 busInfo 六段", () => {
+test("Marvis-Model-Level / Marvis-Experiment-Id 有值才带，显式入参优先于环境变量，不改变 busInfo 六段", () => {
   const acct = {
     openid: "0".repeat(32), accessToken: "tok", guid: "g".repeat(32),
   }
@@ -251,35 +251,52 @@ test("Marvis-Model-Level / Marvis-Experiment-Id 有值才带，不改变 busInfo
       "marvisAgentTag=main&marvisResponseID=&marvisScene=agent_chat&model=hy4&nonce=nonce-route&originOpenID=" + acct.openid,
       "这两个头不参与 uskey 签名，busInfo 仍是官方六段",
     )
+    const h2 = llmHeadersSigned(acct, { ...ctx, modelLevel: "3", experimentId: "exp-opt" })
+    assert.equal(h2["Marvis-Model-Level"], "3", "显式入参优先于环境变量")
+    assert.equal(h2["Marvis-Experiment-Id"], "exp-opt")
   } finally {
     delete process.env.MARVIS_MODEL_LEVEL
     delete process.env.MARVIS_EXPERIMENT_ID
   }
-  const h2 = llmHeadersSigned(acct, { ...ctx, modelLevel: "3", experimentId: "exp-opt" })
-  assert.equal(h2["Marvis-Model-Level"], "3", "显式入参优先于环境变量")
-  assert.equal(h2["Marvis-Experiment-Id"], "exp-opt")
 })
 
-test("从上游 200 响应头学到档位/实验号，下次同模型请求带上、别的模型不带", () => {
+test("从上游 200 响应头学到档位/实验号：只对同账号同模型生效，空值清掉旧值", () => {
   const acct = {
     openid: "0".repeat(32), accessToken: "tok", guid: "g".repeat(32),
   }
+  const otherAcct = { ...acct, openid: "1".repeat(32) }
   const ctx = { model: "learned-model", nonce: "nonce-learn", qimei36: TEST_QIMEI }
   resetRouteMeta()
   try {
     const before = llmHeadersSigned(acct, ctx)
     assert.equal(before["Marvis-Model-Level"], undefined, "没学到之前不发")
     assert.equal(before["Marvis-Experiment-Id"], undefined)
-    rememberRouteMeta("learned-model", new Headers({
+    rememberRouteMeta(acct.openid, "learned-model", new Headers({
       "marvis-model-level": "2",
       "marvis-experiment-id": "exp-42",
     }))
     const after = llmHeadersSigned(acct, ctx)
     assert.equal(after["Marvis-Model-Level"], "2")
     assert.equal(after["Marvis-Experiment-Id"], "exp-42")
-    const other = llmHeadersSigned(acct, { ...ctx, model: "other-model" })
-    assert.equal(other["Marvis-Model-Level"], undefined, "档位按模型槽位分开存")
-    assert.equal(other["Marvis-Experiment-Id"], undefined)
+    const otherModel = llmHeadersSigned(acct, { ...ctx, model: "other-model" })
+    assert.equal(otherModel["Marvis-Model-Level"], undefined, "档位按模型槽位分开存")
+    assert.equal(otherModel["Marvis-Experiment-Id"], undefined)
+    const otherAccount = llmHeadersSigned(otherAcct, ctx)
+    assert.equal(otherAccount["Marvis-Model-Level"], undefined, "别的账号不继承")
+    assert.equal(otherAccount["Marvis-Experiment-Id"], undefined)
+    process.env.MARVIS_MODEL_LEVEL = "7"
+    try {
+      assert.equal(
+        llmHeadersSigned(acct, ctx)["Marvis-Model-Level"], "7",
+        "环境变量优先于学到的值",
+      )
+    } finally {
+      delete process.env.MARVIS_MODEL_LEVEL
+    }
+    rememberRouteMeta(acct.openid, "learned-model", new Headers({ "marvis-experiment-id": "" }))
+    const cleared = llmHeadersSigned(acct, ctx)
+    assert.equal(cleared["Marvis-Experiment-Id"], undefined, "响应显式回空值就清掉实验号")
+    assert.equal(cleared["Marvis-Model-Level"], "2", "缺席的头保留旧值")
   } finally {
     resetRouteMeta()
   }

@@ -155,7 +155,7 @@ export function marvisExt(acct, opts = {}) {
  *   · `Ual-Access-Login-Appid`：官方配置 `yybadaccess.login_appid = 102033112`，默认发送，
  *     `MARVIS_LOGIN_APPID` 可覆盖；
  *   · `Marvis-Experiment-Id` / `Marvis-Model-Level`：**有值才发** —— 显式入参、
- *     `MARVIS_EXPERIMENT_ID` / `MARVIS_MODEL_LEVEL`，或从上游 200 响应头学到的同模型值
+ *     `MARVIS_EXPERIMENT_ID` / `MARVIS_MODEL_LEVEL`，或从上游 200 响应头学到的同账号同模型值
  *     （见 route-meta.mjs）。没有值就不带，不编默认值。
  *
  * @param {{ openid: string, accessToken: string, guid: string, loginType?: string }} acct
@@ -170,7 +170,7 @@ export function llmHeaders(acct, opts = {}) {
   const cfg = protocolConfig()
   const loginAppid = String(process.env.MARVIS_LOGIN_APPID ?? "").trim() || DEFAULT_LOGIN_APPID
   const gatewayVersion = process.env.MARVIS_GATEWAY_VERSION
-  const learned = learnedRouteMeta(opts.model ?? "")
+  const learned = learnedRouteMeta(acct.openid ?? "", opts.model ?? "")
   const modelLevel =
     String(opts.modelLevel ?? process.env.MARVIS_MODEL_LEVEL ?? "").trim() || learned.modelLevel
   const experimentId =
