@@ -117,7 +117,8 @@ function stubFetch(handler = () => new Response(JSON.stringify({ ok: true }), {
 }
 
 async function fetchOnce() {
-  const describe = await loaderHook({}, {})(async () => AUTH)
+  // 换凭证生成函数桩成失败：这些用例锁的是请求头/风控分流，不测 snowflake 申请
+  const describe = await loaderHook({}, {}, { generate: async () => { throw new Error("offline") } })(async () => AUTH)
   return describe.fetch(CHAT_URL, {
     method: "POST",
     headers: { "content-type": "application/json" },

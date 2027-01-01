@@ -227,6 +227,13 @@ export const PLUGIN_OPTIONS = Object.freeze([
       zh: "之后每个请求的 system 首行都会被换掉，包括本来能正常通过的那些。",
     },
   }),
+  Object.freeze({
+    key: "regen_qimei_on_risk",
+    label: "Request a new device credential on 4100404",
+    labels: { zh: "被风控时自动换机器凭证（4100404）" },
+    default: true,
+    placement: "top",
+  }),
 ])
 
 /**

@@ -207,7 +207,8 @@ test("带尾斜杠的请求同样进入签名与风控分流（不再本地暂�
     { status: 403, headers: { "content-type": "application/json" } },
   ))
   try {
-    const l = await loaderHook({}, {})(async () => AUTH)
+    // 换凭证的生成函数桩成失败：这组只锁「尾斜杠也进风控分流 / 不再本地暂停」
+    const l = await loaderHook({}, {}, { generate: async () => { throw new Error("offline") } })(async () => AUTH)
     const req = {
       method: "POST",
       headers: { "content-type": "application/json" },

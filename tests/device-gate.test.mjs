@@ -67,7 +67,8 @@ test("本地暂停已移除：4100404 之后第二次请求仍会出网", async 
     })
   }
   try {
-    const l = await loaderHook({}, {})(async () => authOf(0))
+    // 这组只测「本地暂停已移除」：换凭证的生成函数桩成失败，避免多打一次 snowflake
+    const l = await loaderHook({}, {}, { generate: async () => { throw new Error("offline") } })(async () => authOf(0))
     const req = {
       method: "POST",
       headers: { "content-type": "application/json" },

@@ -38,3 +38,12 @@
   - `tests/mount.test.mjs`：入口唯一函数导出 / 九钩子 / config / loader / usage 的挂载测试结构（`tests/mount.test.mjs`）
 
 以上项目的版权归各自作者所有，按 MIT 许可使用。本项目自身同样以 MIT 许可发布，完整许可正文见 `LICENSE`。
+
+## pigman18/magpie-marvis
+
+- 仓库：https://github.com/pigman18/magpie-marvis
+- 许可：MIT
+- 吸收内容：
+  - `src/marvis/qimei-wire.mjs` / `qimei-packet.mjs` / `qimei-protocol.mjs` / `qimei-sign.mjs` / `qimei-fullfake.mjs` / `qimei-presets.json` / `qimei-default.json`：4100404 自动换机器凭证用的 qimei36 申请协议（整份虚拟设备画像 → snowflake 申请）
+  - `src/marvis/qimei-pool.mjs`：24 小时旧凭证池
+  - `src/marvis/official-uskey.mjs` / `uskey-crypto.mjs`：纯 JS 524 uskey（加密原语源自 MiraiHub MIT 实现）

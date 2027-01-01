@@ -16,11 +16,18 @@ import { join } from "node:path"
 import { BASE_V1, DEFAULT_MODEL, DISPLAY_BY_SLOT, PROVIDER, canonicalModelId, isUnavailableModel, FIRST_LINE_OPTION_KEY } from "../context.mjs"
 import { llmHeaders, llmHeadersSigned } from "../marvis/protocol.mjs"
 import { rememberRouteMeta } from "../marvis/route-meta.mjs"
-import { qimei36Ready as nativeQimei36Ready, nativeFailReason } from "../marvis/fingerprint.mjs"
+import {
+  qimei36Ready as nativeQimei36Ready,
+  nativeFailReason,
+  generateQimeiForUskey,
+  readGeneratedQimei,
+  saveGeneratedQimei,
+} from "../marvis/fingerprint.mjs"
 import { checkNativeUpdate } from "../marvis/native-updater.mjs"
 import { normalizeTools } from "../marvis/tool-schema.mjs"
 import { InvalidImageError, normalizeMessages } from "../marvis/images.mjs"
-import { deviceGate } from "../marvis/cooldown.mjs"
+import { deviceGate, regenCount, recordRegen, clearRegen, regenMax } from "../marvis/cooldown.mjs"
+import { recordBlockedQimei, takeRecyclableQimei, removePooledQimei } from "../marvis/qimei-pool.mjs"
 import { normalizeParams } from "../marvis/params.mjs"
 
 /**
@@ -120,11 +127,19 @@ const FALLBACK_FIRST_LINE = "You are Marvis, Tencent's AI assistant."
  * @returns {{ mode: "off" | "blocked" | "always", text: string }}
  */
 /**
- * 上游门禁只认真指纹，合成值只会换来 4100404。
- * HOLD: 规则来自 README、CHANGELOG 与提交 b7555e7 的本地实测记录。
- * 检查出处：本仓库 README「设备指纹」、CHANGELOG 0.2.58、git show b7555e7。
+ * 取这次请求要用的 qimei36。来源优先级：
+ *   ① 环境变量 MARVIS_QIMEI36（用户明确指定 —— 4100404 自动换凭证不会覆盖它）
+ *   ② 生成缓存 ~/.cache/magpie/marvis-qimei36.json（4100404 自动换来的新凭证）
+ *   ③ 本机原生 Beacon SDK 算出的指纹（日常正路）
+ *   ④ 手动配置文件 ~/.config/magpie-trae/marvis-qimei.json（没原生库时的兜底）
+ * 合成/随机串换不来放行（实测只回 4100404）；② 是走 snowflake 申请的真格式凭证。
  */
 async function qimei36Option() {
+  const envQimei = String(process.env.MARVIS_QIMEI36 ?? "").trim().toLowerCase()
+  if (/^[0-9a-f]{36}$/.test(envQimei)) return envQimei
+  // 4100404 自动换来的新凭证优先于原生指纹：不这样的话换完又被原生旧值盖回去。
+  const generated = readGeneratedQimei()
+  if (generated) return generated
   // 原生 Beacon 能出真值就优先用，macOS 与 Windows 一致；没装原生库才读配置文件。
   let native = ""
   let reason = ""
@@ -508,7 +523,9 @@ function credsOf(auth) {
   }
 }
 
-export function loaderHook(input, options = {}) {
+export function loaderHook(input, options = {}, deps = {}) {
+  /** 4100404 时生成新 qimei36（测试可注入 deps.generate，不发真实网络） */
+  const generateQimei = deps.generate || generateQimeiForUskey
   return async (getAuth) => {
     const auth = await getAuth()
     const creds = credsOf(auth)
@@ -567,7 +584,7 @@ export function loaderHook(input, options = {}) {
          * 403 兜底重试若复用上一次的 uskey，会直接撞风控（`risk_blocked`），
          * 看起来像另一个故障，排查时会被带偏。
          */
-        const callUpstream = async (payload) => {
+        const callUpstream = async (payload, opts = {}) => {
           let headers
           // 用**最终发出的 body** 取 model，六字段只生成一次，签名与请求头同源。
           let model = ""
@@ -583,7 +600,7 @@ export function loaderHook(input, options = {}) {
               responseId: randomUUID(),
               model,
               nonce: randomUUID(),
-              qimei36: deviceQimei || await qimei36Option(),
+              qimei36: opts.qimei36 || deviceQimei || await qimei36Option(),
             })
           } catch (err) {
             throw new HeaderUnavailable(err?.message ?? String(err))
@@ -641,6 +658,86 @@ export function loaderHook(input, options = {}) {
           return res
         }
 
+        /** 「4100404 时自动换机器凭证」开关（默认开；只有显式 false 才关） */
+        const regenEnabled = () => {
+          try {
+            const v = input?.magpie?.option?.(PROVIDER, "regen_qimei_on_risk")
+            return typeof v === "boolean" ? v : true
+          } catch {
+            return true
+          }
+        }
+
+        /**
+         * 学 pigman18/magpie-marvis：4100404 说明这枚 qimei36 被设备级风控挡住了。
+         *   ① 当前凭证记进凭证池（24 小时后可再验证复用）；
+         *   ② 池里有超过 24h 的旧凭证 → 用本次请求验证它，成功就切回它（不占次数）；
+         *   ③ 否则申请一枚新 qimei36（fullfake 虚拟设备画像）→ 写进生成缓存 → 重试一次。
+         * 10 分钟内最多自动申请 3 次；用户显式设了 MARVIS_QIMEI36 或关掉开关时不换。
+         * 返回 { ok:true, res } 或 { ok:false }；null 表示不换。
+         */
+        const tryRegenAndRetry = async (payload, riskQimei) => {
+          if (!regenEnabled()) return null
+          if (String(process.env.MARVIS_QIMEI36 ?? "").trim()) return null
+          if (riskQimei) {
+            try { recordBlockedQimei(riskQimei, { guid: creds.guid }) } catch { /* 池写失败不影响 */ }
+          }
+          // ① 旧凭证复用：验证不计入 10 分钟 3 次自动申请
+          let candidate = null
+          try { candidate = takeRecyclableQimei({ exclude: riskQimei, guid: creds.guid }) } catch { /* 池读失败就当没有 */ }
+          if (candidate) {
+            let verify = null
+            try { verify = await callUpstream(payload, { qimei36: candidate.qimei36 }) } catch { /* 网络错不算凭证失效 */ }
+            if (verify?.ok) {
+              try { removePooledQimei(candidate.qimei36, creds.guid) } catch { /* 忽略 */ }
+              try { saveGeneratedQimei(candidate.qimei36) } catch { /* 缓存写失败仍用本次结论 */ }
+              deviceQimei = candidate.qimei36
+              return { ok: true, res: verify, recycled: true }
+            }
+            const vText = verify ? await verify.clone().text().catch(() => "") : ""
+            // 只有风控类失败才刷新 blockedAt；401/404/网络错不归罪旧凭证
+            if (verify && RISK_BLOCK.test(vText)) {
+              try { recordBlockedQimei(candidate.qimei36, { guid: creds.guid }) } catch { /* 忽略 */ }
+            }
+          }
+          // ② 申请新凭证
+          const used = regenCount(creds.guid)
+          if (used >= regenMax()) return { ok: false, reason: "exhausted" }
+          let qimei = ""
+          try {
+            qimei = String(await generateQimei()).trim().toLowerCase()
+          } catch (err) {
+            try { console.warn(`[marvis-regen] 生成新机器凭证失败：${err?.message ?? err}`) } catch { /* 忽略 */ }
+            return { ok: false, reason: "generate_failed" }
+          }
+          if (!/^[0-9a-f]{36}$/.test(qimei)) return { ok: false, reason: "generate_failed" }
+          recordRegen(creds.guid)
+          try { saveGeneratedQimei(qimei) } catch { /* 缓存写失败仍按新凭证重试 */ }
+          deviceQimei = qimei
+          let retry
+          try {
+            retry = await callUpstream(payload)
+          } catch (err) {
+            return { ok: false, reason: "retry_error", err }
+          }
+          if (retry?.ok) return { ok: true, res: retry }
+          const retryText = await retry.clone().text().catch(() => "")
+          if (RISK_BLOCK.test(retryText)) {
+            try { recordBlockedQimei(qimei, { guid: creds.guid }) } catch { /* 忽略 */ }
+          }
+          return { ok: false, reason: "retry_failed", retryText }
+        }
+
+        /** 4100404 统一处理：先试着换凭证重试一次，不行再按原样回 403 risk_blocked */
+        const handleRisk = async (text, payload) => {
+          const regen = await tryRegenAndRetry(payload, deviceQimei)
+          if (regen?.ok) {
+            clearRegen(creds.guid)
+            return normalizeStreaming(regen.res)
+          }
+          return riskBlockedResponse(text)
+        }
+
         /**
          * 用改写后的请求体重试一次。
          * 成功返回规范化后的响应；失败返回 null（落回统一诊断，不把第二次的错误文本当结果）。
@@ -657,7 +754,7 @@ export function loaderHook(input, options = {}) {
             } catch {
               /* 读不出来就按状态码判 */
             }
-            if (RISK_BLOCK.test(retryText)) return riskBlockedResponse(retryText)
+            if (RISK_BLOCK.test(retryText)) return await handleRisk(retryText, JSON.stringify(next))
             if (AUTH_EXPIRED.test(retryText) || retry.status === 401) {
               return errorResponse(401, "sign_in_expired", "Marvis 登录态已过期，请重新登录。", {
                 "X-Magpie-Sign-In": "expired",
@@ -791,7 +888,7 @@ export function loaderHook(input, options = {}) {
         // 风控优先于 401：4100404 偶尔带 401 状态或「未登录」字样，
         // 若先判登录态会误报 sign_in_expired。
         if (RISK_BLOCK.test(text)) {
-          return riskBlockedResponse(text)
+          return await handleRisk(text, body)
         }
         if (AUTH_EXPIRED.test(text) || response.status === 401) {
           return errorResponse(401, "sign_in_expired", "Marvis 登录态已过期，请重新登录。", {

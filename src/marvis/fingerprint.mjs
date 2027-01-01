@@ -15,7 +15,8 @@
 
 import { randomBytes } from "node:crypto"
 import { createRequire } from "node:module"
-import { existsSync, readFileSync } from "node:fs"
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
+import { homedir } from "node:os"
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { protocolConfig } from "./protocol.mjs"
@@ -265,4 +266,53 @@ export function fingerprintHint() {
   return usingNativeFingerprint()
     ? "使用 native/ 里的 Beacon SDK 现签设备指纹与 uskey"
     : "官方 Beacon SDK 不可用：无法签出 uskey，请先安装官方客户端或同步 native/ 目录"
+}
+
+// ── 自动换来的机器凭证（4100404 → 申请新 qimei36）────────────────────────────
+//
+// 学 pigman18/magpie-marvis：4100404 说明现在这枚 qimei36 被设备级风控挡住了。
+// 换一枚新凭证（整份虚拟但自洽的台式机设备画像 → snowflake 申请）并重试一次。
+// 生成缓存（~/.cache/magpie/marvis-qimei36.json）优先于本机原生指纹：
+// 否则换出来的新凭证会被原生旧值盖回去，等于没换。
+// 凭证池（24 小时旧凭证复用）见 qimei-pool.mjs。
+
+/** 生成凭证缓存文件（MAGPIE_MARVIS_QIMEI_FILE 可覆盖，测试用） */
+export function generatedQimeiFile() {
+  const custom = String(process.env.MAGPIE_MARVIS_QIMEI_FILE ?? "").trim()
+  return custom || join(homedir(), ".cache", "magpie", "marvis-qimei36.json")
+}
+
+/** 保存生成好的 qimei36（并写成缓存，下一个请求生效） */
+export function saveGeneratedQimei(qimei36, meta = {}) {
+  const v = String(qimei36 || "").trim().toLowerCase()
+  if (!/^[0-9a-f]{36}$/.test(v)) throw new Error("qimei36 必须是 36 位 hex")
+  const file = generatedQimeiFile()
+  mkdirSync(dirname(file), { recursive: true })
+  writeFileSync(file, JSON.stringify({ qimei36: v, ...meta, savedAt: Date.now() }, null, 2) + "\n", "utf8")
+  return v
+}
+
+/** 读生成缓存里的 qimei36；没有/不合法返回空串 */
+export function readGeneratedQimei() {
+  try {
+    const j = JSON.parse(readFileSync(generatedQimeiFile(), "utf8"))
+    const v = String(j?.qimei36 ?? "").trim().toLowerCase()
+    return /^[0-9a-f]{36}$/.test(v) ? v : ""
+  } catch {
+    return ""
+  }
+}
+
+/** 申请一枚新的 qimei36（随机预设的虚拟设备画像）并写入生成缓存 */
+export async function generateQimeiForUskey(preset) {
+  const { generateFullFakeQimei, PRESET_NAMES } = await import("./qimei-fullfake.mjs")
+  const cfg = JSON.parse(readFileSync(join(HERE, "qimei-default.json"), "utf8"))
+  const name = preset && PRESET_NAMES.includes(preset)
+    ? preset
+    : PRESET_NAMES[Math.floor(Math.random() * PRESET_NAMES.length)]
+  const r = await generateFullFakeQimei(cfg, { preset: name })
+  const v = String(r?.qimei36 ?? "").trim().toLowerCase()
+  if (!/^[0-9a-f]{36}$/.test(v)) throw new Error(`返回的 qimei36 不合法: ${JSON.stringify(r?.qimei36)}`)
+  saveGeneratedQimei(v, { preset: name, mac: r.mac })
+  return v
 }
