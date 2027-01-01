@@ -625,8 +625,8 @@ export function loaderHook(input, options = {}) {
             delete merged["Content-Encoding"]
           }
           const response = await fetch(url, { ...init, body: payload, headers: merged })
-          // 上游成功响应头会回传服务端实际用的档位 / 实验号；记下来，下次同模型请求带上。
-          if (response.ok) rememberRouteMeta(model, response.headers)
+          // 上游成功响应头会回传服务端实际用的档位 / 实验号；按账号 + 模型记下来，下次带上。
+          if (response.ok) rememberRouteMeta(creds.openid, model, response.headers)
           return response
         }
 

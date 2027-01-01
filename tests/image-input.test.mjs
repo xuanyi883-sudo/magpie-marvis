@@ -329,3 +329,74 @@ test("解析结果全是保留地址时仍然拒（SSRF 面不变）", async () 
   )
   assert.equal(calls.length, 0)
 })
+
+// 2027-01-01 安全审查：WHATWG URL 会把 [::ffff:127.0.0.1] 归一成 "::ffff:7f00:1"，
+// 只认点分写法会放行 IPv4-mapped / NAT64 / 6to4 形式的私网地址。
+
+test("IPv4-mapped / NAT64 / 6to4 形式的 IPv6 私网字面量同样拦截", async () => {
+  for (const url of [
+    "http://[::ffff:127.0.0.1]/a.png",
+    "http://[::ffff:a9fe:a9fe]/latest/meta-data",
+    "http://[::ffff:10.0.0.1]/a.png",
+    "http://[::ffff:192.168.1.1]/a.png",
+    "http://[64:ff9b::7f00:1]/a.png",
+    "http://[2002:7f00:1::]/a.png",
+    "http://[::ffff:0:7f00:1]/a.png",
+  ]) {
+    const calls = []
+    await assert.rejects(
+      () => normalizeMessages(
+        [{ role: "user", content: [{ type: "image_url", image_url: { url } }] }],
+        async () => { calls.push(url); throw new Error("不应出网") },
+      ),
+      InvalidImageError,
+      url,
+    )
+    assert.equal(calls.length, 0, url)
+  }
+})
+
+test("公网 IPv6 字面量仍可正常下载", async () => {
+  const calls = []
+  const messages = await normalizeMessages(
+    [{ role: "user", content: [{ type: "image_url", image_url: { url: "https://[2606:4700:4700::1111]/a.png" } }] }],
+    async (url) => {
+      calls.push(url)
+      return new Response(Buffer.from(PNG, "base64"), {
+        status: 200,
+        headers: { "content-type": "image/png" },
+      })
+    },
+  )
+  assert.equal(calls.length, 1)
+  assert.equal(messages[0].content[0].image_url.url, DATA_URI)
+})
+
+test("DNS 解析集混进内网地址（非 0.0.0.0 sinkhole）时整体拒绝", async () => {
+  const calls = []
+  await assert.rejects(
+    () => normalizeMessages(
+      [{ role: "user", content: [{ type: "image_url", image_url: { url: "https://evil.example.com/a.png" } }] }],
+      async () => { calls.push(1); throw new Error("不应出网") },
+      async () => [
+        { address: "93.184.216.34", family: 4 },
+        { address: "127.0.0.1", family: 4 },
+      ],
+    ),
+    InvalidImageError,
+  )
+  assert.equal(calls.length, 0)
+})
+
+test("DNS 解析到 IPv4-mapped 内网地址也拒绝", async () => {
+  const calls = []
+  await assert.rejects(
+    () => normalizeMessages(
+      [{ role: "user", content: [{ type: "image_url", image_url: { url: "https://evil.example.com/a.png" } }] }],
+      async () => { calls.push(1); throw new Error("不应出网") },
+      async () => [{ address: "::ffff:127.0.0.1", family: 6 }],
+    ),
+    InvalidImageError,
+  )
+  assert.equal(calls.length, 0)
+})

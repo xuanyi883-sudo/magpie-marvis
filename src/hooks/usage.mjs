@@ -8,6 +8,9 @@
 //   它会拦下：缺 used、aside 带 amount/limit、时间不是 ISO —— 这五类写法不会抛错，
 //   只会让卡片显示「剩余额度未知」，而这个号在智能路由里等于不存在（HOOKS §三）。
 
+import { mkdirSync, writeFileSync } from "node:fs"
+import { homedir } from "node:os"
+import { join } from "node:path"
 import { usage as buildUsage, usageWindow } from "../quota.mjs"
 import { businessHeaders } from "../marvis/protocol.mjs"
 import { BASE } from "../context.mjs"
@@ -42,9 +45,6 @@ export function nextResetAt(now = new Date()) {
  */
 function recordFailure(err) {
   try {
-    const { mkdirSync, writeFileSync } = require("node:fs")
-    const { homedir } = require("node:os")
-    const { join } = require("node:path")
     const dir = join(homedir(), ".cache", "magpie")
     mkdirSync(dir, { recursive: true })
     writeFileSync(

@@ -131,7 +131,7 @@ Claude 和 GPT 那几个槽位已经从代码里删干净了：实测免费账�
 
 注意：magpie 收到 403 后仍会按路由策略跨账号重试（实测最多 5 个账号），这些重试都会真实出网。
 
-请求头已补齐官方引擎白名单里出现的三个头：`Ual-Access-Login-Appid` 默认发官方配置值 `102033112`（`MARVIS_LOGIN_APPID` 可覆盖）；`Marvis-Experiment-Id` / `Marvis-Model-Level` **有值才带**（`MARVIS_EXPERIMENT_ID` / `MARVIS_MODEL_LEVEL`，或从上游 200 响应头学到的同模型值），不编默认值。
+请求头已补齐官方引擎白名单里出现的三个头：`Ual-Access-Login-Appid` 默认发官方配置值 `102033112`（`MARVIS_LOGIN_APPID` 可覆盖）；`Marvis-Experiment-Id` / `Marvis-Model-Level` **有值才带**（`MARVIS_EXPERIMENT_ID` / `MARVIS_MODEL_LEVEL`，或从上游 200 响应头学到的同账号同模型值），不编默认值。
 
 社区实测的几条（2026-12-24 汇总）：
 
