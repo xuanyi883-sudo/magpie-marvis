@@ -3,6 +3,13 @@
 > 每个版本一节，**一条一行**，说用户能感知的变化。
 > 格式与规矩见 [UPDATING.md](./UPDATING.md)。
 
+## 0.2.93 — 2027-01-01
+
+**改（官方原生库自动同步，打通最后一环）**
+
+- 新增 `scripts/sync-official-native.mjs`：调用 Marvis 官网公开分发接口查出最新 macOS 版本与 dmg 地址，下载后提取官方 Beacon 原生库、更新 `native/keys.json` 与 `native/manifest.json` 哈希清单；失败保持仓库原样
+- 新增 GitHub Actions 定时任务（每日），检测到官方有新版本自动生成同步 PR，无需人工盯版本
+
 ## 0.2.92 — 2027-01-01
 
 **改（原生模块在线静默自更新）**
